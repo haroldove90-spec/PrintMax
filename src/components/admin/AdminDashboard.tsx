@@ -782,7 +782,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, []);
 
   React.useEffect(() => {
-    if (activeTab === 'payments') {
+    if (activeTab === 'pagos') {
       fetchMpServerStatus();
     }
   }, [activeTab, fetchMpServerStatus]);
@@ -1014,8 +1014,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            {/* Right: Exit to Website and Logout */}
-            <div className="flex items-center space-x-3">
+            {/* Right: Manual PDF, Exit to Website and Logout */}
+            <div className="flex items-center space-x-2.5 sm:space-x-3">
+              <a
+                href="/Manual_Administracion_LUMESA.pdf"
+                download="Manual_Administracion_LUMESA.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl bg-[#F27C36]/15 hover:bg-[#F27C36] text-[#F27C36] hover:text-white text-xs font-bold border border-[#F27C36]/40 transition flex items-center space-x-1.5 shadow-sm"
+                title="Descargar Manual de Administración LUMESA en PDF"
+              >
+                <FileText className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Manual PDF</span>
+              </a>
+
               <button
                 onClick={onExitToPublicSite}
                 className="px-3.5 py-2 rounded-xl bg-[#394B61] hover:bg-[#000000] text-white text-xs font-bold border border-[#394B61] transition flex items-center space-x-1.5 shadow-sm"
