@@ -144,6 +144,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderDetails | null>(null);
 
+  // Reset checkout flow ONLY when modal is opened (never when coupon/payment props update mid-checkout)
   useEffect(() => {
     if (isOpen) {
       setStage('datos');
@@ -151,15 +152,25 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setErrors({});
       setIsSubmitting(false);
       setConfirmedOrder(null);
-      setCouponInput(appliedCouponCode || '');
       setCouponError('');
-      setPaymentMethod((prev) => {
-        if (prev === 'mercadopago' && paymentConfig?.mercadoPago?.enabled === false) return 'tarjeta';
-        if (prev === 'spei' && paymentConfig?.bankTransfer?.enabled === false) return 'tarjeta';
-        return prev;
-      });
     }
-  }, [isOpen, appliedCouponCode, paymentConfig?.mercadoPago?.enabled, paymentConfig?.bankTransfer?.enabled]);
+  }, [isOpen]);
+
+  // Keep coupon text box synced with external coupon state without resetting stage/confirmation
+  useEffect(() => {
+    if (isOpen) {
+      setCouponInput(appliedCouponCode || '');
+    }
+  }, [isOpen, appliedCouponCode]);
+
+  // Fall back safely if admin disables the currently selected payment method
+  useEffect(() => {
+    setPaymentMethod((prev) => {
+      if (prev === 'mercadopago' && paymentConfig?.mercadoPago?.enabled === false) return 'tarjeta';
+      if (prev === 'spei' && paymentConfig?.bankTransfer?.enabled === false) return 'tarjeta';
+      return prev;
+    });
+  }, [paymentConfig?.mercadoPago?.enabled, paymentConfig?.bankTransfer?.enabled]);
 
   if (!isOpen) return null;
 
@@ -1523,7 +1534,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                                   </span>
                                   <button
                                     type="button"
-                                    disabled={!onUpdateQuantity}
+                                    disabled={
+                                      !onUpdateQuantity ||
+                                      (item.product.stockQuantity !== undefined &&
+                                        item.product.stockQuantity > 0 &&
+                                        item.quantity >= item.product.stockQuantity)
+                                    }
                                     onClick={() =>
                                       onUpdateQuantity &&
                                       onUpdateQuantity(

@@ -375,7 +375,7 @@ export async function fetchOrdersFromSupabase(): Promise<OrderDetails[] | null> 
       return null;
     }
 
-    if (data && data.length > 0) {
+    if (Array.isArray(data)) {
       return data.map((item: any) => ({
         orderId: item.order_id || item.orderId || item.id,
         customerName: item.customer_name || item.customerName,
@@ -407,7 +407,7 @@ export async function fetchOrdersFromSupabase(): Promise<OrderDetails[] | null> 
         notes: item.notes
       }));
     }
-    return null;
+    return [];
   } catch (err) {
     console.warn('Supabase orders exception:', err);
     return null;

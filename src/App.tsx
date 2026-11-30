@@ -371,7 +371,7 @@ export default function App() {
   const handleRefreshOrders = async () => {
     try {
       const cloudOrders = await fetchOrdersFromSupabase();
-      if (cloudOrders && cloudOrders.length > 0) {
+      if (cloudOrders !== null) {
         setOrders(cloudOrders);
       }
     } catch (err) {
@@ -398,7 +398,7 @@ export default function App() {
       ordersFetchedFromCloudRef.current = true;
       fetchOrdersFromSupabase()
         .then((cloudOrders) => {
-          if (isMounted && cloudOrders && cloudOrders.length > 0) {
+          if (isMounted && cloudOrders !== null) {
             setOrders(cloudOrders);
           }
         })
@@ -456,6 +456,54 @@ export default function App() {
       }
     } catch {}
   }, [appliedCouponCode]);
+
+  // Keep persisted cart items synchronized with live catalog prices, stock, and active status
+  useEffect(() => {
+    if (products.length === 0) return;
+    setCartItems((prevItems) => {
+      if (prevItems.length === 0) return prevItems;
+      const productMap = new Map<string, Product>(products.map((p) => [p.id, p]));
+      let changed = false;
+      const synced: CartItem[] = [];
+
+      for (const item of prevItems) {
+        const live = productMap.get(item.product.id);
+        if (!live || live.active === false || !live.inStock) {
+          changed = true;
+          continue;
+        }
+        const liveUnitPrice =
+          item.acquisitionType === 'renta' && live.rentalPriceMonthly
+            ? live.rentalPriceMonthly
+            : live.price;
+        if (liveUnitPrice <= 0) {
+          changed = true;
+          continue;
+        }
+        const maxQty =
+          live.stockQuantity !== undefined && live.stockQuantity > 0
+            ? live.stockQuantity
+            : item.quantity;
+        const clampedQty = Math.max(1, Math.min(item.quantity, maxQty));
+
+        if (
+          clampedQty !== item.quantity ||
+          live.price !== item.product.price ||
+          live.rentalPriceMonthly !== item.product.rentalPriceMonthly ||
+          live.stockQuantity !== item.product.stockQuantity ||
+          live.name !== item.product.name ||
+          live.image !== item.product.image
+        ) {
+          changed = true;
+          synced.push({ ...item, product: live, quantity: clampedQty });
+        } else {
+          synced.push(item);
+        }
+      }
+
+      return changed ? synced : prevItems;
+    });
+  }, [products]);
 
   // Public modals
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -525,28 +573,46 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [currentUser]);
 
-  // Cart Handlers
+  // Cart Handlers (with stock ceiling enforcement)
   const handleAddToCart = (product: Product, acquisitionType: 'compra' | 'renta' = 'compra') => {
+    const liveProduct = products.find((p) => p.id === product.id) || product;
+    const maxStock =
+      liveProduct.stockQuantity !== undefined && liveProduct.stockQuantity > 0
+        ? liveProduct.stockQuantity
+        : Infinity;
+
     setCartItems((prevItems) => {
       const existingIndex = prevItems.findIndex(
-        (item) => item.product.id === product.id && item.acquisitionType === acquisitionType
+        (item) => item.product.id === liveProduct.id && item.acquisitionType === acquisitionType
       );
 
       if (existingIndex > -1) {
         const updated = [...prevItems];
-        updated[existingIndex].quantity += 1;
+        const nextQty = Math.min(maxStock, updated[existingIndex].quantity + 1);
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          product: liveProduct,
+          quantity: nextQty
+        };
         return updated;
       } else {
-        return [...prevItems, { product, quantity: 1, acquisitionType }];
+        return [...prevItems, { product: liveProduct, quantity: 1, acquisitionType }];
       }
     });
   };
 
   const handleUpdateQuantity = (productId: string, quantity: number, acquisitionType: 'compra' | 'renta') => {
+    const liveProduct = products.find((p) => p.id === productId);
+    const maxStock =
+      liveProduct?.stockQuantity !== undefined && liveProduct.stockQuantity > 0
+        ? liveProduct.stockQuantity
+        : Infinity;
+    const clampedQty = Math.max(1, Math.min(quantity, maxStock));
+
     setCartItems((prevItems) =>
       prevItems.map((item) => {
         if (item.product.id === productId && item.acquisitionType === acquisitionType) {
-          return { ...item, quantity };
+          return { ...item, quantity: clampedQty };
         }
         return item;
       })
@@ -583,12 +649,12 @@ export default function App() {
     setIsCartOpen(true);
   };
 
-  // When customer completes checkout, register order, deduct stock, and increment coupon uses
+  // When customer completes checkout, register order, deduct stock synchronously in Supabase, and increment coupon uses
   const handleOrderCreated = (newOrder: OrderDetails) => {
     setOrders((prev) => [newOrder, ...prev]);
     saveOrderToSupabase(newOrder).catch((e) => console.warn('Supabase saveOrder error:', e));
 
-    // Auto-deduct inventory stock for ordered items
+    // Auto-deduct inventory stock for ordered items synchronously so Supabase receives the exact updated rows
     const orderedQtyById = new Map<string, number>();
     for (const item of newOrder.items) {
       orderedQtyById.set(
@@ -598,24 +664,25 @@ export default function App() {
     }
     if (orderedQtyById.size > 0) {
       const updatedProductsToSync: Product[] = [];
-      setProducts((prevProducts) =>
-        prevProducts.map((prod) => {
-          const orderedQty = orderedQtyById.get(prod.id);
-          if (!orderedQty) return prod;
-          const currentStock = prod.stockQuantity ?? 5;
-          const nextStock = Math.max(0, currentStock - orderedQty);
-          const updatedProd: Product = {
-            ...prod,
-            stockQuantity: nextStock,
-            inStock: nextStock > 0
-          };
-          updatedProductsToSync.push(updatedProd);
-          return updatedProd;
-        })
-      );
-      updatedProductsToSync.forEach((p) => {
-        saveProductToSupabase(p).catch((e) => console.warn('Supabase stock deduction error:', e));
+      const nextProducts = products.map((prod) => {
+        const orderedQty = orderedQtyById.get(prod.id);
+        if (!orderedQty) return prod;
+        const currentStock = prod.stockQuantity ?? 5;
+        const nextStock = Math.max(0, currentStock - orderedQty);
+        const updatedProd: Product = {
+          ...prod,
+          stockQuantity: nextStock,
+          inStock: nextStock > 0
+        };
+        updatedProductsToSync.push(updatedProd);
+        return updatedProd;
       });
+      setProducts(nextProducts);
+      if (updatedProductsToSync.length > 0) {
+        saveProductsBatchToSupabase(updatedProductsToSync).catch((e) =>
+          console.warn('Supabase stock deduction error:', e)
+        );
+      }
     }
 
     // Increment coupon usage counter if a coupon was applied

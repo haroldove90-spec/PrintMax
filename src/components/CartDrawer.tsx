@@ -182,8 +182,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           </button>
                           <span className="text-xs font-bold px-1.5 text-slate-800">{item.quantity}</span>
                           <button
+                            disabled={
+                              item.product.stockQuantity !== undefined &&
+                              item.product.stockQuantity > 0 &&
+                              item.quantity >= item.product.stockQuantity
+                            }
                             onClick={() => onUpdateQuantity(item.product.id, item.quantity + 1, item.acquisitionType)}
-                            className="p-1 rounded bg-white text-slate-700 hover:bg-slate-200 transition shadow-xs"
+                            className="p-1 rounded bg-white text-slate-700 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs"
                             aria-label="Aumentar cantidad"
                           >
                             <Plus className="w-3 h-3" />

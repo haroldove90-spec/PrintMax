@@ -62,8 +62,9 @@ import { LUMESA_SUPABASE_SQL } from '../../data/supabaseSql';
 import { 
   testSupabaseConnection, 
   saveSiteContentToSupabase, 
-  saveProductToSupabase, 
+  saveProductsBatchToSupabase, 
   saveOrderToSupabase, 
+  saveContactLeadToSupabase,
   SUPABASE_PROJECT_ID, 
   SUPABASE_URL, 
   SUPABASE_ANON_KEY 
@@ -490,21 +491,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleSyncAllToSupabase = async () => {
     setSyncingSupabase(true);
-    setSyncNotice('Iniciando sincronización con Supabase Cloud...');
+    setSyncNotice('Iniciando sincronización completa con Supabase Cloud...');
     try {
       const contentOk = await saveSiteContentToSupabase(editableContent);
-      let productsCount = 0;
-      for (const p of products) {
-        const ok = await saveProductToSupabase(p);
-        if (ok) productsCount++;
-      }
+      const productsBatchRes = await saveProductsBatchToSupabase(products);
+      const productsCount = productsBatchRes.count;
+
       let ordersCount = 0;
       for (const ord of orders) {
         const ok = await saveOrderToSupabase(ord);
         if (ok) ordersCount++;
       }
-      if (contentOk || productsCount > 0) {
-        setSyncNotice(`¡Sincronización exitosa! Se subieron ${productsCount} productos, ${ordersCount} pedidos y el contenido CMS completo a Supabase.`);
+
+      let leadsCount = 0;
+      for (const lead of contactLeads) {
+        const ok = await saveContactLeadToSupabase(lead);
+        if (ok) leadsCount++;
+      }
+
+      if (contentOk || productsCount > 0 || ordersCount > 0 || leadsCount > 0) {
+        setSyncNotice(
+          `¡Sincronización exitosa! CMS, ${productsCount} productos, ${ordersCount} pedidos y ${leadsCount} solicitudes de contacto sincronizados a Supabase.`
+        );
       } else {
         setSyncNotice('Las tablas aún no existen en Supabase. Primero copia el script SQL y córrelo en el editor SQL de Supabase.');
       }
