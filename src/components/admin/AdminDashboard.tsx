@@ -2149,6 +2149,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <option value="mercadopago">Mercado Pago</option>
                   <option value="spei">Transferencia SPEI</option>
                   <option value="tarjeta">Tarjeta</option>
+                  <option value="paypal">PayPal</option>
                   <option value="credito-empresarial">Orden de Compra / Renta</option>
                 </select>
               </div>
@@ -2200,9 +2201,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
                               order.paymentMethod === 'mercadopago'
                                 ? 'bg-sky-950 text-sky-300 border-sky-800'
-                                : 'bg-neutral-900 text-neutral-300 border border-neutral-800'
+                                : order.paymentMethod === 'paypal'
+                                  ? 'bg-indigo-950 text-indigo-300 border-indigo-800'
+                                  : 'bg-neutral-900 text-neutral-300 border border-neutral-800'
                             }`}>
-                              {order.paymentMethod === 'mercadopago' ? 'Mercado Pago' : order.paymentMethod === 'spei' ? 'SPEI' : order.paymentMethod === 'tarjeta' ? 'Tarjeta' : 'Crédito'}
+                              {order.paymentMethod === 'mercadopago'
+                                ? 'Mercado Pago'
+                                : order.paymentMethod === 'spei'
+                                  ? 'SPEI'
+                                  : order.paymentMethod === 'tarjeta'
+                                    ? 'Tarjeta'
+                                    : order.paymentMethod === 'paypal'
+                                      ? 'PayPal'
+                                      : 'Crédito'}
                             </span>
                           </td>
 
@@ -5741,7 +5752,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span>Script SQL Oficial para Supabase (Creación de Tablas & RLS)</span>
                   </h3>
                   <span className="text-xs text-slate-300">
-                    Copia y ejecuta este script en el Editor SQL de Supabase para inicializar las tablas public.site_content, public.products y public.orders.
+                    Copia y ejecuta este script en el Editor SQL de Supabase para inicializar las tablas public.site_content, public.products, public.orders y public.contact_leads.
                   </span>
                 </div>
 

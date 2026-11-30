@@ -127,8 +127,10 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
   onBuyNow,
   onOpenProductDetail,
   initialSearchQuery = '',
+  categories = [],
   whatsappPhone
 }) => {
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<EquipmentTypeKey[]>([]);
   const [selectedTechs, setSelectedTechs] = useState<PrintTechKey[]>([]);
   const [selectedFormats, setSelectedFormats] = useState<PaperFormatKey[]>([]);
@@ -136,6 +138,7 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   const [openGroups, setOpenGroups] = useState({
+    category: true,
     type: true,
     tech: true,
     format: true
@@ -171,10 +174,27 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
     return counts;
   }, [products]);
 
+  const activeStoreCategories = useMemo(() => {
+    return [...categories]
+      .filter((cat) => cat.active !== false && cat.slug && cat.slug !== 'todos')
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((cat) => ({
+        ...cat,
+        count: products.filter((p) => p.category === cat.slug).length
+      }))
+      .filter((cat) => cat.count > 0);
+  }, [categories, products]);
+
   const activeFiltersCount =
-    selectedTypes.length + selectedTechs.length + selectedFormats.length;
+    selectedCategories.length + selectedTypes.length + selectedTechs.length + selectedFormats.length;
 
   const hasAnyFilterOrSearch = activeFiltersCount > 0 || searchQuery.trim().length > 0;
+
+  const toggleCategory = (slug: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug]
+    );
+  };
 
   const toggleType = (key: EquipmentTypeKey) => {
     setSelectedTypes((prev) =>
@@ -195,6 +215,7 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
   };
 
   const clearAllFilters = () => {
+    setSelectedCategories([]);
     setSelectedTypes([]);
     setSelectedTechs([]);
     setSelectedFormats([]);
@@ -204,6 +225,9 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
   const filteredProducts = useMemo(() => {
     return products
       .filter((product) => {
+        if (selectedCategories.length > 0) {
+          if (!selectedCategories.includes(product.category)) return false;
+        }
         if (selectedTypes.length > 0) {
           const eq = getEquipmentType(product);
           if (!selectedTypes.includes(eq)) return false;
@@ -236,10 +260,49 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
         if (sortBy === 'price-desc') return b.price - a.price;
         return 0;
       });
-  }, [products, selectedTypes, selectedTechs, selectedFormats, searchQuery, sortBy]);
+  }, [products, selectedCategories, selectedTypes, selectedTechs, selectedFormats, searchQuery, sortBy]);
 
   const renderFilterGroups = () => (
     <div className="space-y-5">
+      {/* Categorías administrables desde Admin */}
+      {activeStoreCategories.length > 0 && (
+        <div className="border-b border-slate-200/80 pb-4">
+          <button
+            type="button"
+            onClick={() => setOpenGroups((prev) => ({ ...prev, category: !prev.category }))}
+            className="w-full flex items-center justify-between text-left text-sm font-bold text-[#102540] cursor-pointer"
+          >
+            <span>Categoría</span>
+            {openGroups.category ? (
+              <ChevronUp className="w-4 h-4 text-slate-500" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-500" />
+            )}
+          </button>
+
+          {openGroups.category && (
+            <div className="mt-3 space-y-2.5">
+              {activeStoreCategories.map((cat) => (
+                <label
+                  key={cat.id || cat.slug}
+                  className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none hover:text-[#102540]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedCategories.includes(cat.slug)}
+                    onChange={() => toggleCategory(cat.slug)}
+                    className="w-4 h-4 rounded border-slate-300 text-[#102540] accent-[#102540] cursor-pointer"
+                  />
+                  <span className="tabular-nums">
+                    {cat.name} ({cat.count})
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Tipo de equipo */}
       <div className="border-b border-slate-200/80 pb-4">
         <button

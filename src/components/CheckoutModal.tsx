@@ -153,8 +153,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setConfirmedOrder(null);
       setCouponInput(appliedCouponCode || '');
       setCouponError('');
+      setPaymentMethod((prev) => {
+        if (prev === 'mercadopago' && paymentConfig?.mercadoPago?.enabled === false) return 'tarjeta';
+        if (prev === 'spei' && paymentConfig?.bankTransfer?.enabled === false) return 'tarjeta';
+        return prev;
+      });
     }
-  }, [isOpen, appliedCouponCode]);
+  }, [isOpen, appliedCouponCode, paymentConfig?.mercadoPago?.enabled, paymentConfig?.bankTransfer?.enabled]);
 
   if (!isOpen) return null;
 
@@ -1695,41 +1700,43 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </button>
 
                     {/* Mercado Pago */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod('mercadopago');
-                        setErrors({});
-                      }}
-                      className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                        paymentMethod === 'mercadopago'
-                          ? 'bg-[#FFF7F2] border-[#F27C36] ring-1 ring-[#F27C36]'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            paymentMethod === 'mercadopago'
-                              ? 'border-[#F27C36]'
-                              : 'border-slate-400'
-                          }`}
-                        >
-                          {paymentMethod === 'mercadopago' && (
-                            <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
-                          )}
+                    {paymentConfig?.mercadoPago?.enabled !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('mercadopago');
+                          setErrors({});
+                        }}
+                        className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                          paymentMethod === 'mercadopago'
+                            ? 'bg-[#FFF7F2] border-[#F27C36] ring-1 ring-[#F27C36]'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'mercadopago'
+                                ? 'border-[#F27C36]'
+                                : 'border-slate-400'
+                            }`}
+                          >
+                            {paymentMethod === 'mercadopago' && (
+                              <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
+                            )}
+                          </span>
+                          <span className="w-5 h-5 rounded-full bg-[#009EE3] text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                            MP
+                          </span>
+                          <span className="text-xs sm:text-sm font-bold text-[#102540]">
+                            Mercado Pago
+                          </span>
+                        </div>
+                        <span className="text-xs font-extrabold text-[#009EE3] shrink-0">
+                          mercado pago
                         </span>
-                        <span className="w-5 h-5 rounded-full bg-[#009EE3] text-white text-[10px] font-black flex items-center justify-center shrink-0">
-                          MP
-                        </span>
-                        <span className="text-xs sm:text-sm font-bold text-[#102540]">
-                          Mercado Pago
-                        </span>
-                      </div>
-                      <span className="text-xs font-extrabold text-[#009EE3] shrink-0">
-                        mercado pago
-                      </span>
-                    </button>
+                      </button>
+                    )}
 
                     {/* Transferencia bancaria */}
                     {paymentConfig?.bankTransfer?.enabled !== false && (

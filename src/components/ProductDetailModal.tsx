@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   CheckCircle,
@@ -9,6 +9,9 @@ import {
 } from 'lucide-react';
 import { Product } from '../types';
 import {
+  allowsRent,
+  allowsSale,
+  buildPurchaseWhatsAppUrl,
   buildRentalWhatsAppUrl,
   resolveProductDatasheetUrl,
   buildDatasheetDownloadUrl,
@@ -33,7 +36,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onClose,
   whatsappPhone
 }) => {
+  const allImages = useMemo(() => {
+    if (!product) return [];
+    const list = [product.image, ...(Array.isArray(product.gallery) ? product.gallery : [])]
+      .map((u) => (u || '').trim())
+      .filter(Boolean);
+    return Array.from(new Set(list));
+  }, [product]);
+
+  const [selectedImage, setSelectedImage] = useState<string>('');
+
+  useEffect(() => {
+    setSelectedImage(allImages[0] || '');
+  }, [allImages, isOpen]);
+
   if (!isOpen || !product) return null;
+
+  const activeImage = selectedImage || allImages[0] || '';
+  const isOnlySale = allowsSale(product) && !allowsRent(product);
+  const whatsappUrl = isOnlySale
+    ? buildPurchaseWhatsAppUrl(product, whatsappPhone)
+    : buildRentalWhatsAppUrl(product, whatsappPhone);
 
   const resolvedDatasheetUrl = resolveProductDatasheetUrl(product);
   const downloadHref = resolvedDatasheetUrl
@@ -81,12 +104,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="flex-1 overflow-y-auto overscroll-contain min-h-0 p-5 sm:p-6 md:p-7 space-y-5">
           {/* Top Split: Product Image (Left) + Summary & Highlighted Features (Right) */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-start">
-            {/* Left: Clean Product Image Only */}
-            <div className="md:col-span-5">
+            {/* Left: Clean Product Image & Gallery */}
+            <div className="md:col-span-5 space-y-2.5">
               <div className="w-full bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center justify-center min-h-[200px] sm:min-h-[230px]">
-                {product.image ? (
+                {activeImage ? (
                   <img
-                    src={product.image}
+                    src={activeImage}
                     alt={product.name}
                     referrerPolicy="no-referrer"
                     className="max-h-52 sm:max-h-56 w-auto object-contain"
@@ -98,6 +121,31 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {allImages.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  {allImages.map((imgUrl, idx) => (
+                    <button
+                      key={`${imgUrl}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedImage(imgUrl)}
+                      aria-label={`Ver imagen ${idx + 1} de ${product.name}`}
+                      className={`w-14 h-14 rounded-xl border p-1 bg-white shrink-0 flex items-center justify-center transition cursor-pointer ${
+                        activeImage === imgUrl
+                          ? 'border-[#F27C36] ring-2 ring-[#F27C36]/30'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} vista ${idx + 1}`}
+                        referrerPolicy="no-referrer"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Right: Description + Highlighted Features */}
@@ -254,13 +302,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* Primary Actions Footer (Exactly 2 Clean Buttons) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <a
-              href={buildRentalWhatsAppUrl(product, whatsappPhone)}
+              href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full py-3.5 px-5 rounded-xl bg-[#169C46] hover:bg-[#13853B] active:bg-[#0F6E30] text-white font-bold text-sm transition flex items-center justify-center gap-2.5 shadow-sm text-center"
             >
               <MessageCircle className="w-5 h-5 shrink-0" />
-              <span>Solicitar informes por WhatsApp</span>
+              <span>{isOnlySale ? 'Cotizar compra por WhatsApp' : 'Solicitar informes por WhatsApp'}</span>
             </a>
 
             {downloadHref ? (

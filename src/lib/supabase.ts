@@ -13,35 +13,45 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   }
 });
 
-// Test connection
+// Test connection across all 4 required tables
 export async function testSupabaseConnection(): Promise<{ success: boolean; message: string; tables: string[] }> {
+  const requiredTables = ['site_content', 'products', 'orders', 'contact_leads'];
   try {
-    // Try pinging site_content table
-    const { data, error } = await supabase
-      .from('site_content')
-      .select('id')
-      .limit(1);
+    const checks = await Promise.all(
+      requiredTables.map(async (table) => {
+        const { error } = await supabase.from(table).select('id').limit(1);
+        return { table, error };
+      })
+    );
 
-    if (error) {
-      // Table might not exist yet
-      if (error.code === '42P01' || error.message.includes('does not exist')) {
-        return {
-          success: false,
-          message: 'Conexión a Supabase exitosa, pero las tablas aún no se han creado. Por favor ejecuta el script SQL en Supabase.',
-          tables: []
-        };
-      }
+    const activeTables = checks.filter((c) => !c.error).map((c) => c.table);
+    const missingTables = checks
+      .filter((c) => c.error && (c.error.code === '42P01' || c.error.message.includes('does not exist')))
+      .map((c) => c.table);
+    const otherError = checks.find(
+      (c) => c.error && !(c.error.code === '42P01' || c.error.message.includes('does not exist'))
+    );
+
+    if (missingTables.length > 0) {
       return {
         success: false,
-        message: `Error de Supabase: ${error.message} (Código ${error.code})`,
-        tables: []
+        message: `Conexión a Supabase exitosa, pero faltan tablas (${missingTables.join(', ')}). Ejecuta el script SQL actualizado en Supabase.`,
+        tables: activeTables
+      };
+    }
+
+    if (otherError?.error) {
+      return {
+        success: false,
+        message: `Error de Supabase en ${otherError.table}: ${otherError.error.message} (Código ${otherError.error.code})`,
+        tables: activeTables
       };
     }
 
     return {
       success: true,
-      message: 'Conexión a Supabase establecida correctamente y tabla site_content activa.',
-      tables: ['site_content', 'products', 'orders']
+      message: `Conexión a Supabase establecida correctamente. Las 4 tablas (${activeTables.join(', ')}) están activas.`,
+      tables: activeTables
     };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
@@ -145,11 +155,12 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
           shortDescription: item.short_description || item.shortDescription || '',
           description: item.description || '',
           image: item.image || '',
-          gallery: Array.isArray(item.gallery)
-            ? item.gallery
-            : Array.isArray(parsedSpecs?.gallery)
-            ? parsedSpecs.gallery
-            : [],
+          gallery:
+            Array.isArray(item.gallery) && item.gallery.length > 0
+              ? item.gallery.filter(Boolean)
+              : Array.isArray(parsedSpecs?.gallery)
+              ? parsedSpecs.gallery.filter(Boolean)
+              : [],
           specs: parsedSpecs,
           features: Array.isArray(item.features) ? item.features : [],
           active: item.active !== undefined ? Boolean(item.active) : true,
@@ -194,6 +205,7 @@ function mapProductToDbRow(product: Product) {
     short_description: product.shortDescription || '',
     description: product.description || '',
     image: product.image || '',
+    gallery: Array.isArray(product.gallery) ? product.gallery.filter(Boolean) : [],
     specs: {
       ...(product.specs || {}),
       listingType,

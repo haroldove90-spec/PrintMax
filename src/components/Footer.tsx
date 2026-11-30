@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { AppSection, FooterConfig } from '../types';
 import { DEFAULT_FOOTER_CONFIG } from '../data/initialContent';
+import { formatWhatsAppPhone } from '../utils/productHelpers';
 
 interface FooterProps {
   onSelectSection: (section: AppSection) => void;
@@ -106,7 +107,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <span>{content.bannerPhone}</span>
               </a>
               <a
-                href={content.bannerWhatsAppUrl || `https://wa.me/52${cleanPhone}?text=Hola,%20solicito%20atencion%20LUMESA%20Kyocera`}
+                href={content.bannerWhatsAppUrl || `https://wa.me/${formatWhatsAppPhone(content.bannerPhone)}?text=Hola,%20solicito%20atencion%20LUMESA%20Kyocera`}
                 target="_blank"
                 rel="noreferrer"
                 className="px-4 py-2.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-xs font-bold transition flex items-center space-x-1.5 shadow-md"

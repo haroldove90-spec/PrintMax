@@ -102,7 +102,7 @@ export interface OrderDetails {
   city: string;
   state: string;
   postalCode: string;
-  paymentMethod: 'spei' | 'tarjeta' | 'credito-empresarial' | 'mercadopago' | string;
+  paymentMethod: 'spei' | 'tarjeta' | 'paypal' | 'credito-empresarial' | 'mercadopago' | string;
   items: CartItem[];
   subtotal: number;
   tax: number;
