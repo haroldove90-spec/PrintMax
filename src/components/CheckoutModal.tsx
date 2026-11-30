@@ -21,9 +21,15 @@ import {
   Plus,
   Minus,
   Calendar,
-  Sparkles
+  Sparkles,
+  Tag
 } from 'lucide-react';
 import { CartItem, OrderDetails, PaymentConfig, DiscountCoupon } from '../types';
+import {
+  calculateOrderTotals,
+  validateAndApplyCoupon,
+  formatWhatsAppPhone
+} from '../utils/productHelpers';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -37,6 +43,8 @@ interface CheckoutModalProps {
   paymentConfig?: PaymentConfig;
   coupons?: DiscountCoupon[];
   whatsappPhone?: string;
+  appliedCouponCode?: string;
+  onApplyCoupon?: (code: string) => void;
 }
 
 type CheckoutStage = 'datos' | 'resumen' | 'pago' | 'confirmacion';
@@ -74,9 +82,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onUpdateQuantity,
   onRemoveItem,
   onClearCart,
-  onOrderCreated
+  onOrderCreated,
+  paymentConfig,
+  coupons = [],
+  whatsappPhone,
+  appliedCouponCode = '',
+  onApplyCoupon
 }) => {
   const [stage, setStage] = useState<CheckoutStage>('datos');
+  const [couponInput, setCouponInput] = useState(appliedCouponCode);
+  const [couponError, setCouponError] = useState('');
 
   // Collapsible sections inside Stage 1 ("Datos del pedido - una sola pantalla")
   const [openSections, setOpenSections] = useState({
@@ -136,14 +151,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setErrors({});
       setIsSubmitting(false);
       setConfirmedOrder(null);
+      setCouponInput(appliedCouponCode || '');
+      setCouponError('');
     }
-  }, [isOpen]);
+  }, [isOpen, appliedCouponCode]);
 
   if (!isOpen) return null;
 
-  const totalUnits = items.reduce((acc, it) => acc + it.quantity, 0);
-
-  const subtotal = items.reduce((sum, item) => {
+  const rawSubtotalPreview = items.reduce((sum, item) => {
     const unitPrice =
       item.acquisitionType === 'renta' && item.product.rentalPriceMonthly
         ? item.product.rentalPriceMonthly
@@ -151,9 +166,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     return sum + unitPrice * item.quantity;
   }, 0);
 
-  const tax = subtotal * 0.16;
-  const shippingCost = 0; // Pendiente de definir por el cliente
-  const total = subtotal + tax + shippingCost;
+  const couponValidation = appliedCouponCode
+    ? validateAndApplyCoupon(appliedCouponCode, coupons, rawSubtotalPreview)
+    : null;
+  const activeCoupon = couponValidation?.valid ? couponValidation.coupon : undefined;
+
+  const orderTotals = calculateOrderTotals(items, paymentConfig, activeCoupon, shippingData.city);
+  const totalUnits = orderTotals.totalUnits;
+  const subtotal = orderTotals.rawSubtotal;
+  const discountAmount = orderTotals.discountAmount;
+  const tax = orderTotals.tax;
+  const shippingCost = orderTotals.shipping;
+  const total = orderTotals.total;
+
+  const handleApplyCouponInCheckout = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponError('');
+    const result = validateAndApplyCoupon(couponInput, coupons, subtotal);
+    if (result.valid && result.coupon) {
+      onApplyCoupon?.(result.coupon.code);
+    } else {
+      setCouponError(result.message);
+    }
+  };
 
   const clearFieldError = (field: string) => {
     if (errors[field]) {
@@ -398,6 +433,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         paymentMethod,
         items: [...items],
         subtotal,
+        discountCoupon: activeCoupon?.code,
+        discountAmount: discountAmount > 0 ? discountAmount : undefined,
         tax,
         shipping: shippingCost,
         total,
@@ -457,18 +494,69 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const renderOrderSummaryCard = (cta?: React.ReactNode, orderSource?: OrderDetails) => {
     const summarySubtotal = orderSource ? orderSource.subtotal : subtotal;
+    const summaryDiscount = orderSource ? (orderSource.discountAmount || 0) : discountAmount;
+    const summaryCouponCode = orderSource ? orderSource.discountCoupon : activeCoupon?.code;
     const summaryTax = orderSource ? orderSource.tax : tax;
     const summaryShipping = orderSource ? orderSource.shipping : shippingCost;
     const summaryTotal = orderSource ? orderSource.total : total;
     const summaryUnits = orderSource
       ? orderSource.items.reduce((acc, it) => acc + it.quantity, 0)
       : totalUnits;
+    const shippingHint =
+      orderTotals.shippingFreeReason ||
+      (paymentConfig?.shippingConfig?.estimatedDays
+        ? `Entrega estimada: ${paymentConfig.shippingConfig.estimatedDays}`
+        : 'Costo de envío calculado según destino y monto del pedido');
 
     return (
       <div className="bg-[#F8FAFC] rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
         <h4 className="text-sm sm:text-base font-extrabold text-[#102540]">
           {orderSource ? 'Resumen de compra' : 'Resumen del pedido'}
         </h4>
+
+        {/* Inline Coupon Input (active stages only) */}
+        {!orderSource && onApplyCoupon && (
+          <div className="space-y-1.5">
+            {activeCoupon ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <div className="flex items-center gap-1.5 text-emerald-700 font-bold min-w-0">
+                  <Tag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-mono truncate">{activeCoupon.code}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyCoupon('');
+                    setCouponInput('');
+                    setCouponError('');
+                  }}
+                  className="text-[11px] font-bold text-emerald-700 hover:text-red-600 cursor-pointer shrink-0"
+                >
+                  Quitar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleApplyCouponInCheckout} className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Cupón de descuento"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-300 bg-white uppercase placeholder:normal-case font-mono focus:outline-none focus:border-[#102540] min-w-0"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-xl bg-[#102540] hover:bg-[#193860] text-white text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Aplicar
+                </button>
+              </form>
+            )}
+            {couponError && (
+              <p className="text-[11px] text-red-600 font-medium">{couponError}</p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-2.5 text-xs sm:text-sm text-slate-700">
           <div className="flex items-center justify-between gap-2">
@@ -480,6 +568,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </span>
           </div>
 
+          {summaryDiscount > 0 && (
+            <div className="flex items-center justify-between gap-2 text-emerald-700">
+              <span>Descuento {summaryCouponCode ? `(${summaryCouponCode})` : ''}</span>
+              <span className="font-bold tabular-nums">
+                -{formatCurrencyMXN(summaryDiscount)}
+              </span>
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2">
             <span>IVA (16%)</span>
             <span className="font-semibold text-[#102540] tabular-nums">
@@ -490,17 +587,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1">
               <span>Costo de envío</span>
-              <span
-                title="Costo y cobertura de envío pendientes de definir según destino"
-                className="text-slate-400 cursor-help"
-              >
+              <span title={shippingHint} className="text-slate-400 cursor-help">
                 <Info className="w-3.5 h-3.5" />
               </span>
             </span>
-            <span className="font-semibold text-[#102540] tabular-nums">
-              {formatCurrencyMXN(summaryShipping)}
+            <span
+              className={`font-semibold tabular-nums ${
+                summaryShipping === 0 ? 'text-emerald-600' : 'text-[#102540]'
+              }`}
+            >
+              {summaryShipping === 0 ? 'Gratis' : formatCurrencyMXN(summaryShipping)}
             </span>
           </div>
+
+          {!orderSource && orderTotals.shippingFreeReason && (
+            <div className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-lg px-2.5 py-1.5">
+              {orderTotals.shippingFreeReason}
+            </div>
+          )}
         </div>
 
         <div className="border-t border-slate-200 pt-3.5">
@@ -1628,37 +1732,39 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </button>
 
                     {/* Transferencia bancaria */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPaymentMethod('spei');
-                        setErrors({});
-                      }}
-                      className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
-                        paymentMethod === 'spei'
-                          ? 'bg-[#FFF7F2] border-[#F27C36] ring-1 ring-[#F27C36]'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            paymentMethod === 'spei' ? 'border-[#F27C36]' : 'border-slate-400'
-                          }`}
-                        >
-                          {paymentMethod === 'spei' && (
-                            <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
-                          )}
+                    {paymentConfig?.bankTransfer?.enabled !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('spei');
+                          setErrors({});
+                        }}
+                        className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                          paymentMethod === 'spei'
+                            ? 'bg-[#FFF7F2] border-[#F27C36] ring-1 ring-[#F27C36]'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'spei' ? 'border-[#F27C36]' : 'border-slate-400'
+                            }`}
+                          >
+                            {paymentMethod === 'spei' && (
+                              <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
+                            )}
+                          </span>
+                          <Building2 className="w-5 h-5 text-[#102540] shrink-0" />
+                          <span className="text-xs sm:text-sm font-bold text-[#102540]">
+                            Transferencia bancaria (SPEI)
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md shrink-0">
+                          {paymentConfig?.bankTransfer?.bankName || 'SPEI'}
                         </span>
-                        <Building2 className="w-5 h-5 text-[#102540] shrink-0" />
-                        <span className="text-xs sm:text-sm font-bold text-[#102540]">
-                          Transferencia bancaria
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
-                        Por definir
-                      </span>
-                    </button>
+                      </button>
+                    )}
                   </div>
 
                   {/* Detalles de la tarjeta (cuando Tarjeta está seleccionada) */}
@@ -1788,9 +1894,42 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         {renderFieldError('cardCvv')}
                       </div>
                     </div>
+                  ) : paymentMethod === 'spei' && paymentConfig?.bankTransfer ? (
+                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5 text-xs">
+                      <div className="font-extrabold text-[#102540] text-sm">
+                        Datos para Transferencia Bancaria (SPEI)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
+                        <div>
+                          <span className="text-slate-500 block">Banco</span>
+                          <span className="font-bold text-[#102540]">{paymentConfig.bankTransfer.bankName}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Beneficiario</span>
+                          <span className="font-bold text-[#102540]">{paymentConfig.bankTransfer.accountHolder}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">CLABE Interbancaria</span>
+                          <span className="font-mono font-bold text-[#102540]">{paymentConfig.bankTransfer.clabe}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block">Número de cuenta</span>
+                          <span className="font-mono font-bold text-[#102540]">{paymentConfig.bankTransfer.accountNumber}</span>
+                        </div>
+                        {paymentConfig.bankTransfer.rfc && (
+                          <div>
+                            <span className="text-slate-500 block">RFC</span>
+                            <span className="font-mono font-bold text-[#102540]">{paymentConfig.bankTransfer.rfc}</span>
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 pt-1">
+                        Al finalizar, tu pedido quedará registrado y podrás enviar tu comprobante SPEI por WhatsApp con tu número de folio.
+                      </p>
+                    </div>
                   ) : (
                     <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-xs text-slate-600">
-                      Al continuar, registraremos tu pedido en modo simulación con{' '}
+                      Al continuar, registraremos tu pedido con{' '}
                       <strong className="text-[#102540]">
                         {paymentMethod === 'paypal'
                           ? 'PayPal'
@@ -1935,12 +2074,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </div>
 
-            {/* Continue Shopping CTA */}
-            <div className="flex justify-center pt-1">
+            {/* Continue Shopping & WhatsApp Order Confirmation CTAs */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+              <a
+                href={`https://wa.me/${formatWhatsAppPhone(whatsappPhone)}?text=${encodeURIComponent(
+                  `Hola LUMESA, acabo de registrar mi pedido ${confirmedOrder.orderId} a nombre de ${confirmedOrder.customerName} por un total de ${formatCurrencyMXN(confirmedOrder.total)} MXN (${confirmedOrder.paymentMethod.toUpperCase()}). Me gustaría dar seguimiento.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#169C46] hover:bg-[#13853B] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Confirmar pedido por WhatsApp</span>
+              </a>
+
               <button
                 type="button"
                 onClick={onClose}
-                className="px-10 py-3.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-sm font-extrabold transition inline-flex items-center gap-2 shadow-md cursor-pointer"
+                className="w-full sm:w-auto px-10 py-3.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 <span>Seguir comprando</span>
                 <ArrowRight className="w-4 h-4" />

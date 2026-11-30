@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Trash2, 
@@ -8,10 +8,10 @@ import {
   ArrowRight, 
   ShieldCheck, 
   Check, 
-  Tag, 
-  FileText
+  Tag
 } from 'lucide-react';
-import { CartItem } from '../types';
+import { CartItem, DiscountCoupon, PaymentConfig } from '../types';
+import { calculateOrderTotals, validateAndApplyCoupon } from '../utils/productHelpers';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -20,6 +20,10 @@ interface CartDrawerProps {
   onUpdateQuantity: (productId: string, quantity: number, acquisitionType: 'compra' | 'renta') => void;
   onRemoveItem: (productId: string, acquisitionType: 'compra' | 'renta') => void;
   onProceedToCheckout: () => void;
+  coupons?: DiscountCoupon[];
+  paymentConfig?: PaymentConfig;
+  appliedCouponCode?: string;
+  onApplyCoupon?: (code: string) => void;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -28,42 +32,59 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   items,
   onUpdateQuantity,
   onRemoveItem,
-  onProceedToCheckout
+  onProceedToCheckout,
+  coupons = [],
+  paymentConfig,
+  appliedCouponCode = '',
+  onApplyCoupon
 }) => {
-  const [couponCode, setCouponCode] = useState('');
-  const [discountPercent, setDiscountPercent] = useState(0);
+  const [couponInput, setCouponInput] = useState(appliedCouponCode);
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
 
+  useEffect(() => {
+    setCouponInput(appliedCouponCode || '');
+    if (!appliedCouponCode) {
+      setCouponSuccess('');
+    }
+  }, [appliedCouponCode, isOpen]);
+
   if (!isOpen) return null;
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const rawSubtotal = items.reduce((sum, item) => {
+    const unitPrice =
+      item.acquisitionType === 'renta' && item.product.rentalPriceMonthly
+        ? item.product.rentalPriceMonthly
+        : item.product.price;
+    return sum + unitPrice * item.quantity;
+  }, 0);
+
+  const activeCouponValidation = appliedCouponCode
+    ? validateAndApplyCoupon(appliedCouponCode, coupons, rawSubtotal)
+    : null;
+  const activeCoupon = activeCouponValidation?.valid ? activeCouponValidation.coupon : undefined;
+
+  const totals = calculateOrderTotals(items, paymentConfig, activeCoupon);
+
+  const handleApplyCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError('');
     setCouponSuccess('');
-    const code = couponCode.trim().toUpperCase();
-    if (code === 'KYOCERA10' || code === 'LUMESA10' || code === 'PRINTMAX10') {
-      setDiscountPercent(10);
-      setCouponSuccess('¡Cupón LUMESA del 10% de descuento corporativo aplicado!');
-    } else if (code === 'ENVIOFREE') {
-      setCouponSuccess('¡Envío nacional gratuito aplicado!');
+    const result = validateAndApplyCoupon(couponInput, coupons, rawSubtotal);
+    if (result.valid && result.coupon) {
+      onApplyCoupon?.(result.coupon.code);
+      setCouponSuccess(result.message);
     } else {
-      setCouponError('Cupón inválido. Intente con: LUMESA10 o KYOCERA10');
+      setCouponError(result.message);
     }
   };
 
-  const calculateItemPrice = (item: CartItem) => {
-    if (item.acquisitionType === 'renta' && item.product.rentalPriceMonthly) {
-      return item.product.rentalPriceMonthly * item.quantity;
-    }
-    return item.product.price * item.quantity;
+  const handleRemoveCoupon = () => {
+    setCouponInput('');
+    setCouponError('');
+    setCouponSuccess('');
+    onApplyCoupon?.('');
   };
-
-  const rawSubtotal = items.reduce((sum, item) => sum + calculateItemPrice(item), 0);
-  const discountAmount = (rawSubtotal * discountPercent) / 100;
-  const subtotalAfterDiscount = rawSubtotal - discountAmount;
-  const tax = subtotalAfterDiscount * 0.16; // 16% IVA
-  const total = subtotalAfterDiscount + tax;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
@@ -192,23 +213,42 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {items.length > 0 && (
           <div className="shrink-0 p-3.5 sm:p-5 bg-slate-50 border-t border-slate-200 space-y-3">
             {/* Coupon Form */}
-            <form onSubmit={handleApplyCoupon} className="flex space-x-2">
-              <input
-                type="text"
-                placeholder="Cupón corporativo (ej. KYOCERA10)"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value)}
-                className="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 uppercase placeholder:normal-case font-mono focus:outline-none focus:border-blue-600 min-w-0"
-              />
-              <button
-                type="submit"
-                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0"
-              >
-                Aplicar
-              </button>
-            </form>
+            {activeCoupon ? (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <div className="flex items-center gap-1.5 text-emerald-700 font-bold min-w-0">
+                  <Tag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-mono truncate">{activeCoupon.code}</span>
+                  <span className="font-medium text-emerald-600 truncate">
+                    (-${totals.discountAmount.toLocaleString('es-MX')} MXN)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="text-emerald-700 hover:text-red-600 font-bold text-[11px] shrink-0 cursor-pointer"
+                >
+                  Quitar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleApplyCouponSubmit} className="flex space-x-2">
+                <input
+                  type="text"
+                  placeholder="Código de cupón"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  className="flex-1 text-xs bg-white border border-slate-300 rounded-xl px-3 py-2 uppercase placeholder:normal-case font-mono focus:outline-none focus:border-blue-600 min-w-0"
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0 cursor-pointer"
+                >
+                  Aplicar
+                </button>
+              </form>
+            )}
 
-            {couponSuccess && (
+            {couponSuccess && !activeCoupon && (
               <div className="text-xs text-emerald-600 font-semibold flex items-center space-x-1">
                 <Check className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{couponSuccess}</span>
@@ -224,25 +264,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             <div className="space-y-1 text-xs text-slate-600 border-t border-slate-200 pt-2.5">
               <div className="flex justify-between">
                 <span>Subtotal:</span>
-                <span className="font-semibold text-slate-800">${rawSubtotal.toLocaleString('es-MX')} MXN</span>
+                <span className="font-semibold text-slate-800">${totals.rawSubtotal.toLocaleString('es-MX')} MXN</span>
               </div>
-              {discountPercent > 0 && (
+              {totals.discountAmount > 0 && activeCoupon && (
                 <div className="flex justify-between text-emerald-600">
-                  <span>Descuento ({discountPercent}%):</span>
-                  <span className="font-semibold">-${discountAmount.toLocaleString('es-MX')} MXN</span>
+                  <span>Descuento ({activeCoupon.code}):</span>
+                  <span className="font-semibold">-${totals.discountAmount.toLocaleString('es-MX')} MXN</span>
                 </div>
               )}
               <div className="flex justify-between">
                 <span>IVA (16%):</span>
-                <span className="font-semibold text-slate-800">${tax.toLocaleString('es-MX')} MXN</span>
+                <span className="font-semibold text-slate-800">${totals.tax.toLocaleString('es-MX')} MXN</span>
               </div>
               <div className="flex justify-between">
-                <span>Envío:</span>
-                <span className="font-semibold text-slate-800">$0 MXN</span>
+                <span>Envío estimado:</span>
+                <span className={`font-semibold ${totals.shipping === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>
+                  {totals.shipping === 0 ? 'Gratis' : `$${totals.shipping.toLocaleString('es-MX')} MXN`}
+                </span>
               </div>
               <div className="flex justify-between text-sm sm:text-base font-extrabold text-slate-900 border-t border-slate-200 pt-1.5">
                 <span>Total:</span>
-                <span className="text-blue-600">${total.toLocaleString('es-MX')} MXN</span>
+                <span className="text-blue-600">${totals.total.toLocaleString('es-MX')} MXN</span>
               </div>
             </div>
 

@@ -1,4 +1,4 @@
-import { Product, ProductListingType } from '../types';
+import { CartItem, DiscountCoupon, PaymentConfig, Product, ProductListingType } from '../types';
 
 export function getProductListingType(product: Product): ProductListingType {
   if (product.listingType === 'venta' || product.listingType === 'renta' || product.listingType === 'ambos') {
@@ -38,20 +38,179 @@ export function getProductBrandAndModel(product: Product): string {
   return `Kyocera ${rawName}`;
 }
 
+export function formatWhatsAppPhone(phone = '524448123000'): string {
+  const cleanDigits = (phone || '524448123000').replace(/\D/g, '') || '524448123000';
+  if (cleanDigits.length === 10) return `52${cleanDigits}`;
+  return cleanDigits;
+}
+
 export function buildRentalWhatsAppUrl(product: Product, whatsappPhone = '524448123000'): string {
-  const cleanDigits = (whatsappPhone || '524448123000').replace(/\D/g, '') || '524448123000';
-  const normalizedPhone = cleanDigits.length === 10 ? `52${cleanDigits}` : cleanDigits;
+  const normalizedPhone = formatWhatsAppPhone(whatsappPhone);
   const brandAndModel = getProductBrandAndModel(product);
   const message = `Hola, estoy interesado en la renta del equipo ${brandAndModel}. Me gustaría recibir más información.`;
   return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildPurchaseWhatsAppUrl(product: Product, whatsappPhone = '524448123000'): string {
-  const cleanDigits = (whatsappPhone || '524448123000').replace(/\D/g, '') || '524448123000';
-  const normalizedPhone = cleanDigits.length === 10 ? `52${cleanDigits}` : cleanDigits;
+  const normalizedPhone = formatWhatsAppPhone(whatsappPhone);
   const brandAndModel = getProductBrandAndModel(product);
   const message = `Hola, estoy interesado en la compra del equipo ${brandAndModel}. Me gustaría recibir más información.`;
   return `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export interface CouponValidationResult {
+  valid: boolean;
+  coupon?: DiscountCoupon;
+  discountAmount: number;
+  message: string;
+}
+
+export function validateAndApplyCoupon(
+  rawCode: string,
+  coupons: DiscountCoupon[] = [],
+  subtotal: number
+): CouponValidationResult {
+  const code = (rawCode || '').trim().toUpperCase();
+  if (!code) {
+    return { valid: false, discountAmount: 0, message: 'Ingresa un código de cupón.' };
+  }
+
+  const matched = coupons.find((c) => c.code.trim().toUpperCase() === code);
+  if (!matched) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      message: 'Cupón no válido o inexistente.'
+    };
+  }
+
+  if (!matched.active) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      message: 'Este cupón se encuentra desactivado.'
+    };
+  }
+
+  if (matched.expiryDate) {
+    const expiry = new Date(`${matched.expiryDate}T23:59:59`);
+    if (!Number.isNaN(expiry.getTime()) && expiry.getTime() < Date.now()) {
+      return {
+        valid: false,
+        discountAmount: 0,
+        message: 'Este cupón ya venció.'
+      };
+    }
+  }
+
+  if (matched.maxUses && matched.maxUses > 0 && matched.usesCount >= matched.maxUses) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      message: 'Este cupón alcanzó el límite máximo de usos.'
+    };
+  }
+
+  if (matched.minPurchase && subtotal < matched.minPurchase) {
+    return {
+      valid: false,
+      discountAmount: 0,
+      message: `Compra mínima de $${matched.minPurchase.toLocaleString('es-MX')} MXN para aplicar este cupón.`
+    };
+  }
+
+  const isPercentage =
+    matched.discountType === 'percentage' || matched.discountType === 'porcentaje';
+  const rawDiscount = isPercentage
+    ? (subtotal * matched.discountValue) / 100
+    : matched.discountValue;
+  const discountAmount = Math.min(subtotal, Math.max(0, Math.round(rawDiscount * 100) / 100));
+
+  const label = isPercentage
+    ? `${matched.discountValue}% de descuento`
+    : `$${matched.discountValue.toLocaleString('es-MX')} MXN de descuento`;
+
+  return {
+    valid: true,
+    coupon: matched,
+    discountAmount,
+    message: `Cupón ${matched.code} aplicado (${label}).`
+  };
+}
+
+export interface CalculatedOrderTotals {
+  rawSubtotal: number;
+  discountAmount: number;
+  subtotalAfterDiscount: number;
+  tax: number;
+  shipping: number;
+  shippingFreeReason?: string;
+  total: number;
+  totalUnits: number;
+}
+
+export function calculateOrderTotals(
+  items: CartItem[],
+  paymentConfig?: PaymentConfig,
+  appliedCoupon?: DiscountCoupon,
+  shippingCity?: string
+): CalculatedOrderTotals {
+  const totalUnits = items.reduce((acc, it) => acc + it.quantity, 0);
+  const rawSubtotal = items.reduce((sum, item) => {
+    const unitPrice =
+      item.acquisitionType === 'renta' && item.product.rentalPriceMonthly
+        ? item.product.rentalPriceMonthly
+        : item.product.price;
+    return sum + unitPrice * item.quantity;
+  }, 0);
+
+  let discountAmount = 0;
+  if (appliedCoupon && rawSubtotal > 0) {
+    const res = validateAndApplyCoupon(appliedCoupon.code, [appliedCoupon], rawSubtotal);
+    if (res.valid) {
+      discountAmount = res.discountAmount;
+    }
+  }
+
+  const subtotalAfterDiscount = Math.max(0, rawSubtotal - discountAmount);
+  const tax = Math.round(subtotalAfterDiscount * 0.16 * 100) / 100;
+
+  let shipping = 0;
+  let shippingFreeReason: string | undefined;
+  const shipCfg = paymentConfig?.shippingConfig;
+  if (rawSubtotal > 0 && shipCfg) {
+    const normalizedCity = (shippingCity || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const isLocalSLP =
+      normalizedCity.includes('san luis potosi') ||
+      normalizedCity === 'slp' ||
+      normalizedCity.includes('soledad de graciano');
+
+    if (shipCfg.localCityFreeShipping && isLocalSLP) {
+      shipping = 0;
+      shippingFreeReason = 'Envío local sin costo en San Luis Potosí';
+    } else if (
+      shipCfg.freeShippingThreshold > 0 &&
+      subtotalAfterDiscount >= shipCfg.freeShippingThreshold
+    ) {
+      shipping = 0;
+      shippingFreeReason = `Envío gratis en compras desde $${shipCfg.freeShippingThreshold.toLocaleString('es-MX')} MXN`;
+    } else {
+      shipping = Math.max(0, Number(shipCfg.standardShippingCost) || 0);
+    }
+  }
+
+  const total = Math.round((subtotalAfterDiscount + tax + shipping) * 100) / 100;
+
+  return {
+    rawSubtotal,
+    discountAmount,
+    subtotalAfterDiscount,
+    tax,
+    shipping,
+    shippingFreeReason,
+    total,
+    totalUnits
+  };
 }
 
 const SUPABASE_DATASHEETS_BASE =

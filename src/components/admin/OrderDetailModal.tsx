@@ -12,6 +12,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { OrderDetails, OrderStatus } from '../../types';
+import { formatWhatsAppPhone } from '../../utils/productHelpers';
 
 interface OrderDetailModalProps {
   order: OrderDetails | null;
@@ -71,7 +72,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
     };
 
     const text = `Hola ${order.customerName}, le informamos de LUMESA Kyocera México que su pedido con folio ${order.orderId} ${statusTextMap[selectedStatus]} Total: $${order.total.toLocaleString('es-MX')} MXN. Estamos a sus órdenes.`;
-    return `https://wa.me/52${order.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${formatWhatsAppPhone(order.phone)}?text=${encodeURIComponent(text)}`;
   };
 
   const statusColors: Record<OrderStatus, { bg: string; text: string; border: string }> = {

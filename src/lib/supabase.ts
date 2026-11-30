@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { SiteContent, Product, OrderDetails, OrderStatus } from '../types';
+import { SiteContent, Product, OrderDetails, OrderStatus, ContactLead, ContactLeadStatus } from '../types';
 import { normalizeDatasheetUrl, resolveProductDatasheetUrl } from '../utils/productHelpers';
 
 export const SUPABASE_URL = 'https://mzxmiwvesflacxxerlxl.supabase.co';
@@ -145,6 +145,11 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
           shortDescription: item.short_description || item.shortDescription || '',
           description: item.description || '',
           image: item.image || '',
+          gallery: Array.isArray(item.gallery)
+            ? item.gallery
+            : Array.isArray(parsedSpecs?.gallery)
+            ? parsedSpecs.gallery
+            : [],
           specs: parsedSpecs,
           features: Array.isArray(item.features) ? item.features : [],
           active: item.active !== undefined ? Boolean(item.active) : true,
@@ -191,7 +196,8 @@ function mapProductToDbRow(product: Product) {
     image: product.image || '',
     specs: {
       ...(product.specs || {}),
-      listingType
+      listingType,
+      ...(Array.isArray(product.gallery) ? { gallery: product.gallery.filter(Boolean) } : {})
     },
     features: product.features || [],
     active: product.active !== false,
@@ -478,3 +484,90 @@ export async function updateOrderStatusInSupabase(
     return false;
   }
 }
+
+// ==========================================
+// CONTACT LEADS API (Formulario de Contacto)
+// ==========================================
+export async function fetchContactLeadsFromSupabase(): Promise<ContactLead[] | null> {
+  try {
+    const { data, error } = await supabase
+      .from('contact_leads')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.warn('Supabase contact_leads fetch error:', error.message);
+      return null;
+    }
+
+    if (Array.isArray(data)) {
+      return data.map((item: any) => ({
+        id: item.id,
+        name: item.name || '',
+        company: item.company || '',
+        email: item.email || '',
+        phone: item.phone || '',
+        interest: item.interest || 'renta',
+        message: item.message || '',
+        status: (item.status || 'nuevo') as ContactLeadStatus,
+        createdAt: item.created_at || new Date().toISOString()
+      }));
+    }
+    return [];
+  } catch (err) {
+    console.warn('Supabase contact_leads exception:', err);
+    return null;
+  }
+}
+
+export async function saveContactLeadToSupabase(lead: ContactLead): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('contact_leads')
+      .upsert(
+        {
+          id: lead.id,
+          name: lead.name,
+          company: lead.company || null,
+          email: lead.email,
+          phone: lead.phone,
+          interest: lead.interest,
+          message: lead.message || '',
+          status: lead.status || 'nuevo',
+          created_at: lead.createdAt || new Date().toISOString()
+        },
+        { onConflict: 'id' }
+      );
+
+    if (error) {
+      console.warn('Supabase saveContactLead error:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Supabase saveContactLead exception:', err);
+    return false;
+  }
+}
+
+export async function updateContactLeadStatusInSupabase(
+  leadId: string,
+  status: ContactLeadStatus
+): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('contact_leads')
+      .update({ status })
+      .eq('id', leadId);
+
+    if (error) {
+      console.warn('Supabase updateContactLeadStatus error:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Supabase updateContactLeadStatus exception:', err);
+    return false;
+  }
+}
+

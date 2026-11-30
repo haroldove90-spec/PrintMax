@@ -350,31 +350,58 @@ export const ProductPurchaseModal: React.FC<ProductPurchaseModalProps> = ({
             )}
 
             {/* 2. Solicitar información por WhatsApp + 3. Agregar al carrito */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <a
-                href={buildPurchaseWhatsAppUrl(product, whatsappPhone)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-xl bg-[#E3F8EA] hover:bg-[#CFF2DB] text-[#0E6B32] text-xs sm:text-[13px] font-bold transition inline-flex items-center justify-center gap-2 text-center"
-              >
-                <MessageCircle className="w-4 h-4 text-[#169C46] shrink-0" />
-                <span className="leading-tight">Solicitar información por WhatsApp</span>
-              </a>
+            {(() => {
+              const hasValidSalePrice = product.price > 0;
+              const canAddToCart = product.inStock && hasValidSalePrice;
+              return (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <a
+                    href={buildPurchaseWhatsAppUrl(product, whatsappPhone)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`px-4 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition inline-flex items-center justify-center gap-2 text-center ${
+                      !hasValidSalePrice
+                        ? 'bg-[#169C46] hover:bg-[#13853B] text-white shadow-sm'
+                        : 'bg-[#E3F8EA] hover:bg-[#CFF2DB] text-[#0E6B32]'
+                    }`}
+                  >
+                    <MessageCircle
+                      className={`w-4 h-4 shrink-0 ${!hasValidSalePrice ? 'text-white' : 'text-[#169C46]'}`}
+                    />
+                    <span className="leading-tight">
+                      {!hasValidSalePrice ? 'Cotizar compra por WhatsApp' : 'Solicitar información por WhatsApp'}
+                    </span>
+                  </a>
 
-              <button
-                type="button"
-                disabled={!product.inStock}
-                onClick={() => onAddToCart(product, 'compra')}
-                className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
-                  product.inStock
-                    ? 'bg-[#102540] hover:bg-[#193860] active:bg-[#0B1B30] text-white shadow-sm cursor-pointer'
-                    : 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                <ShoppingCart className="w-4 h-4 shrink-0" />
-                <span>{product.inStock ? 'Agregar al carrito' : 'Sin existencia'}</span>
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    disabled={!canAddToCart}
+                    onClick={() => canAddToCart && onAddToCart(product, 'compra')}
+                    title={
+                      !product.inStock
+                        ? 'Sin existencia disponible'
+                        : !hasValidSalePrice
+                          ? 'Precio sujeto a cotización — solicita cotización por WhatsApp'
+                          : 'Agregar al carrito'
+                    }
+                    className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
+                      canAddToCart
+                        ? 'bg-[#102540] hover:bg-[#193860] active:bg-[#0B1B30] text-white shadow-sm cursor-pointer'
+                        : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <ShoppingCart className="w-4 h-4 shrink-0" />
+                    <span>
+                      {!product.inStock
+                        ? 'Sin existencia'
+                        : !hasValidSalePrice
+                          ? 'Precio por cotizar'
+                          : 'Agregar al carrito'}
+                    </span>
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

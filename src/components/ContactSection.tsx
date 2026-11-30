@@ -11,17 +11,20 @@ import {
   HelpCircle
 } from 'lucide-react';
 
-import { SiteContent } from '../types';
+import { ContactLead, SiteContent } from '../types';
 import { FormattedText } from './FormattedText';
+import { formatWhatsAppPhone } from '../utils/productHelpers';
 
 interface ContactSectionProps {
   prefilledSubject?: string;
   contactInfo?: SiteContent['contact'];
+  onLeadSubmitted?: (lead: ContactLead) => Promise<void> | void;
 }
 
 export const ContactSection: React.FC<ContactSectionProps> = ({
   prefilledSubject = '',
-  contactInfo
+  contactInfo,
+  onLeadSubmitted
 }) => {
   const tag = contactInfo?.tag || "Atención Personalizada Inmediata";
   const title = contactInfo?.title || "Contacto: ¿En qué podemos ayudarte?";
@@ -58,18 +61,31 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     }
   }, [prefilledSubject]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const newLead: ContactLead = {
+        id: `LEAD-${Date.now().toString(36).toUpperCase()}`,
+        name: formData.name.trim(),
+        company: formData.company.trim() || undefined,
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        interest: formData.interest,
+        message: formData.message.trim(),
+        status: 'nuevo',
+        createdAt: new Date().toISOString()
+      };
+      await onLeadSubmitted?.(newLead);
       setSubmitted(true);
-    }, 1000);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const getWhatsAppDirectLink = () => {
     const text = `Hola, mi nombre es ${formData.name || 'un cliente'} de la empresa ${formData.company || 'mi empresa'}. Me interesa información sobre ${formData.interest === 'renta' ? 'Renta de Equipos' : formData.interest === 'venta' ? 'Venta de Multifuncionales' : formData.interest === 'soporte' ? 'Soporte Técnico Especializado' : 'Consumibles y Tóner Original'}. ${formData.message}`;
-    return `https://wa.me/${whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${formatWhatsAppPhone(whatsapp)}?text=${encodeURIComponent(text)}`;
   };
 
   return (
@@ -159,7 +175,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
             {/* Direct WhatsApp Callout */}
             <div className="relative z-10 pt-6 mt-6 border-t border-slate-800">
               <a
-                href={`https://wa.me/${whatsapp}?text=Hola,%20deseo%20asesoria%20sobre%20impresoras%20y%20multifuncionales%20Kyocera`}
+                href={`https://wa.me/${formatWhatsAppPhone(whatsapp)}?text=Hola,%20deseo%20asesoria%20sobre%20impresoras%20y%20multifuncionales%20Kyocera`}
                 target="_blank"
                 rel="noreferrer"
                 className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs sm:text-sm text-center flex items-center justify-center space-x-2 transition shadow-lg shadow-emerald-600/30"

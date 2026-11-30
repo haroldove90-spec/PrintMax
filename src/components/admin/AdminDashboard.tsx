@@ -89,9 +89,11 @@ import {
   FooterLinkItem,
   AppSection,
   CoverageConfig,
-  ProductListingType
+  ProductListingType,
+  ContactLead,
+  ContactLeadStatus
 } from '../../types';
-import { getProductListingType, getListingTypeLabel } from '../../utils/productHelpers';
+import { getProductListingType, getListingTypeLabel, formatWhatsAppPhone } from '../../utils/productHelpers';
 import { DEFAULT_VISIBILITY, INITIAL_SITE_CONTENT, DEFAULT_FOOTER_CONFIG, DEFAULT_COVERAGE, normalizeHeroSlides } from '../../data/initialContent';
 import { FormattedText } from '../FormattedText';
 
@@ -122,6 +124,10 @@ interface AdminDashboardProps {
   onOpenEditProductModal: (product: Product) => void;
   onOpenOrderDetailModal: (order: OrderDetails) => void;
   onChangeRole: (role: AdminRole) => void;
+  onRefreshOrders?: () => Promise<void> | void;
+  contactLeads?: ContactLead[];
+  onRefreshLeads?: () => Promise<void> | void;
+  onUpdateLeadStatus?: (leadId: string, status: ContactLeadStatus) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -142,8 +148,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenNewProductModal,
   onOpenEditProductModal,
   onOpenOrderDetailModal,
-  onChangeRole
+  onChangeRole,
+  onRefreshOrders,
+  contactLeads = [],
+  onRefreshLeads,
+  onUpdateLeadStatus
 }) => {
+  const [refreshingOrders, setRefreshingOrders] = useState(false);
+  const [refreshingLeads, setRefreshingLeads] = useState(false);
+
   // Navigation tabs within Admin based on role
   const allowedTabs: { id: string; label: string; icon: React.ElementType }[] = [
     { id: 'resumen', label: 'Resumen & KPIs', icon: TrendingUp },
@@ -155,6 +168,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           { id: 'pagos', label: 'Mercado Pago & Cobros', icon: CreditCard }
         ]
       : []),
+    { id: 'leads', label: `Solicitudes Contacto (${contactLeads.filter((l) => l.status === 'nuevo').length})`, icon: MessageSquare },
     ...(currentUser.role === 'super_admin' || currentUser.role === 'admin_web'
       ? [
           { id: 'cms', label: 'Editor Web (CMS)', icon: Globe }
@@ -2064,14 +2078,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </p>
               </div>
 
-              <button
-                onClick={handleExportOrdersCsv}
-                className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 hover:border-emerald-500 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 shadow-lg transition"
-                title="Descargar pedidos en formato CSV para Excel"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-                <span>Exportar Pedidos a CSV</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onRefreshOrders && (
+                  <button
+                    type="button"
+                    disabled={refreshingOrders}
+                    onClick={async () => {
+                      setRefreshingOrders(true);
+                      try {
+                        await onRefreshOrders();
+                      } finally {
+                        setRefreshingOrders(false);
+                      }
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 hover:border-blue-500 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 shadow-lg transition cursor-pointer disabled:opacity-50"
+                    title="Actualizar pedidos desde Supabase"
+                  >
+                    <RefreshCw className={`w-4 h-4 text-blue-400 ${refreshingOrders ? 'animate-spin' : ''}`} />
+                    <span>{refreshingOrders ? 'Actualizando...' : 'Refrescar Pedidos'}</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={handleExportOrdersCsv}
+                  className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 hover:border-emerald-500 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 shadow-lg transition cursor-pointer"
+                  title="Descargar pedidos en formato CSV para Excel"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                  <span>Exportar Pedidos a CSV</span>
+                </button>
+              </div>
             </div>
 
             {/* Orders Filter Bar */}
@@ -2214,6 +2250,122 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 3B: BANDEJA DE SOLICITUDES DE CONTACTO (LEADS) */}
+        {/* ========================================================= */}
+        {activeTab === 'leads' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-black text-white">
+                  Solicitudes de Contacto y Cotizaciones (Leads)
+                </h2>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Mensajes enviados desde el formulario de Contacto del sitio web, sincronizados con Supabase.
+                </p>
+              </div>
+
+              {onRefreshLeads && (
+                <button
+                  type="button"
+                  disabled={refreshingLeads}
+                  onClick={async () => {
+                    setRefreshingLeads(true);
+                    try {
+                      await onRefreshLeads();
+                    } finally {
+                      setRefreshingLeads(false);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border border-neutral-700 hover:border-blue-500 font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 shadow-lg transition cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-4 h-4 text-blue-400 ${refreshingLeads ? 'animate-spin' : ''}`} />
+                  <span>{refreshingLeads ? 'Actualizando...' : 'Refrescar Solicitudes'}</span>
+                </button>
+              )}
+            </div>
+
+            {contactLeads.length === 0 ? (
+              <div className="p-10 rounded-3xl bg-neutral-950 border border-neutral-800 text-center space-y-2">
+                <MessageSquare className="w-10 h-10 text-neutral-600 mx-auto" />
+                <div className="text-sm font-bold text-neutral-300">
+                  Aún no hay solicitudes de contacto registradas
+                </div>
+                <p className="text-xs text-neutral-500 max-w-md mx-auto">
+                  Cada vez que un visitante envíe el formulario en la sección Contacto, aparecerá aquí con su información y enlace directo a WhatsApp.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {contactLeads.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-white text-sm">{lead.name}</span>
+                        {lead.company && (
+                          <span className="text-xs text-neutral-400">• {lead.company}</span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-blue-950 text-blue-300 border border-blue-800">
+                          {lead.interest}
+                        </span>
+                        <span className="text-[10px] text-neutral-500 font-mono">
+                          {new Date(lead.createdAt).toLocaleString('es-MX')}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-300">
+                        <span className="inline-flex items-center gap-1">
+                          <Mail className="w-3.5 h-3.5 text-neutral-500" />
+                          {lead.email}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Phone className="w-3.5 h-3.5 text-neutral-500" />
+                          {lead.phone}
+                        </span>
+                      </div>
+
+                      {lead.message && (
+                        <p className="text-xs text-neutral-400 bg-black/60 border border-neutral-800/80 rounded-xl p-2.5 mt-1">
+                          {lead.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <select
+                        value={lead.status}
+                        onChange={(e) =>
+                          onUpdateLeadStatus?.(lead.id, e.target.value as ContactLeadStatus)
+                        }
+                        className="text-xs bg-black text-white px-3 py-2 rounded-xl border border-neutral-700 focus:outline-none focus:border-blue-500 font-bold"
+                      >
+                        <option value="nuevo">Nuevo</option>
+                        <option value="en_seguimiento">En seguimiento</option>
+                        <option value="atendido">Atendido</option>
+                      </select>
+
+                      <a
+                        href={`https://wa.me/${formatWhatsAppPhone(lead.phone)}?text=${encodeURIComponent(
+                          `Hola ${lead.name}, recibimos tu solicitud en LUMESA sobre "${lead.interest}". ¿En qué podemos ayudarte?`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 transition"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Responder WhatsApp</span>
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

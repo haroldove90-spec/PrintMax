@@ -122,6 +122,20 @@ export interface OrderDetails {
   taxRegime?: string;
 }
 
+export type ContactLeadStatus = 'nuevo' | 'en_seguimiento' | 'atendido';
+
+export interface ContactLead {
+  id: string;
+  name: string;
+  company?: string;
+  email: string;
+  phone: string;
+  interest: string;
+  message: string;
+  status: ContactLeadStatus;
+  createdAt: string;
+}
+
 export interface DiscountCoupon {
   id: string;
   code: string;

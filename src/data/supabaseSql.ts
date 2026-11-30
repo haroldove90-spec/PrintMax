@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   short_description TEXT,
   description TEXT,
   image TEXT NOT NULL DEFAULT '',
+  gallery JSONB DEFAULT '[]'::jsonb,
   specs JSONB DEFAULT '{}'::jsonb,
   features JSONB DEFAULT '[]'::jsonb,
   active BOOLEAN DEFAULT true,
@@ -43,6 +44,7 @@ ALTER TABLE public.products ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT true
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER DEFAULT 5;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS min_stock_alert INTEGER DEFAULT 2;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS datasheet_url TEXT;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS gallery JSONB DEFAULT '[]'::jsonb;
 
 -- Limpieza de productos de muestra antiguos (no afecta productos reales importados)
 DELETE FROM public.products WHERE id IN (
@@ -101,6 +103,19 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_pdf_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_xml_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS internal_notes TEXT;
 
+-- 4. TABLA: contact_leads (Solicitudes del formulario de Contacto y cotizaciones)
+CREATE TABLE IF NOT EXISTS public.contact_leads (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  email TEXT NOT NULL,
+  phone TEXT,
+  interest TEXT NOT NULL DEFAULT 'renta',
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'nuevo',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- ==============================================================================
 -- POLÍTICAS DE ACCESO (ROW LEVEL SECURITY - RLS)
 -- Permitir lectura y escritura con la clave pública de Supabase
@@ -109,6 +124,7 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS internal_notes TEXT;
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_leads ENABLE ROW LEVEL SECURITY;
 
 -- Políticas para site_content
 DROP POLICY IF EXISTS "Permitir lectura publica de contenidos" ON public.site_content;
@@ -137,6 +153,15 @@ DROP POLICY IF EXISTS "Permitir creacion y actualizacion de pedidos" ON public.o
 CREATE POLICY "Permitir creacion y actualizacion de pedidos" 
   ON public.orders FOR ALL USING (true) WITH CHECK (true);
 
+-- Políticas para contact_leads
+DROP POLICY IF EXISTS "Permitir lectura de solicitudes de contacto" ON public.contact_leads;
+CREATE POLICY "Permitir lectura de solicitudes de contacto"
+  ON public.contact_leads FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Permitir creacion y gestion de solicitudes de contacto" ON public.contact_leads;
+CREATE POLICY "Permitir creacion y gestion de solicitudes de contacto"
+  ON public.contact_leads FOR ALL USING (true) WITH CHECK (true);
+
 -- ==============================================================================
 -- 4. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
 -- ==============================================================================
@@ -155,6 +180,25 @@ CREATE POLICY "Subida y gestion de imagenes de productos"
   ON storage.objects FOR ALL
   USING (bucket_id = 'product-images')
   WITH CHECK (bucket_id = 'product-images');
+
+-- ==============================================================================
+-- 5. STORAGE BUCKET: fichas tecnicas (Fichas técnicas oficiales en PDF)
+-- ==============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('fichas tecnicas', 'fichas tecnicas', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Lectura publica de fichas tecnicas" ON storage.objects;
+CREATE POLICY "Lectura publica de fichas tecnicas"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'fichas tecnicas');
+
+DROP POLICY IF EXISTS "Subida y gestion de fichas tecnicas" ON storage.objects;
+CREATE POLICY "Subida y gestion de fichas tecnicas"
+  ON storage.objects FOR ALL
+  USING (bucket_id = 'fichas tecnicas')
+  WITH CHECK (bucket_id = 'fichas tecnicas');
 
 -- ==============================================================================
 -- DATOS INICIALES: SEED DE CONTENIDO WEB OFICIAL LUMESA (SIN PRODUCTOS DE MUESTRA)
@@ -475,6 +519,16 @@ VALUES (
     }
   }'::jsonb
 )
-ON CONFLICT (id) DO UPDATE 
-SET content = EXCLUDED.content, updated_at = timezone('utc'::text, now());
+ON CONFLICT (id) DO NOTHING;
+
+-- ==============================================================================
+-- VERIFICACIÓN FINAL DE TABLAS CREADAS EN SUPABASE
+-- ==============================================================================
+SELECT 'site_content' AS tabla, COUNT(*) AS registros FROM public.site_content
+UNION ALL
+SELECT 'products' AS tabla, COUNT(*) AS registros FROM public.products
+UNION ALL
+SELECT 'orders' AS tabla, COUNT(*) AS registros FROM public.orders
+UNION ALL
+SELECT 'contact_leads' AS tabla, COUNT(*) AS registros FROM public.contact_leads;
 `;

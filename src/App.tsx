@@ -15,7 +15,10 @@ import {
   deleteAllProductsFromSupabase,
   fetchOrdersFromSupabase,
   saveOrderToSupabase,
-  updateOrderStatusInSupabase
+  updateOrderStatusInSupabase,
+  fetchContactLeadsFromSupabase,
+  saveContactLeadToSupabase,
+  updateContactLeadStatusInSupabase
 } from './lib/supabase';
 import { 
   AppSection, 
@@ -27,8 +30,11 @@ import {
   OrderDetails, 
   OrderStatus,
   ContentVisibility,
-  FooterConfig
+  FooterConfig,
+  ContactLead,
+  ContactLeadStatus
 } from './types';
+import { formatWhatsAppPhone } from './utils/productHelpers';
 import { 
   MessageCircle, 
   Store, 
@@ -36,7 +42,8 @@ import {
   Cpu, 
   Building2, 
   ArrowRight, 
-  ChevronRight
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
 
 // Code-split sections and heavy modals so initial page loads stay fast and lightweight
@@ -51,7 +58,6 @@ const CartDrawer = lazy(() => import('./components/CartDrawer').then((m) => ({ d
 const CheckoutModal = lazy(() => import('./components/CheckoutModal').then((m) => ({ default: m.CheckoutModal })));
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal })));
 const ProductPurchaseModal = lazy(() => import('./components/ProductPurchaseModal').then((m) => ({ default: m.ProductPurchaseModal })));
-const ProductComparatorModal = lazy(() => import('./components/ProductComparatorModal').then((m) => ({ default: m.ProductComparatorModal })));
 const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const AdminLoginModal = lazy(() => import('./components/admin/AdminLoginModal').then((m) => ({ default: m.AdminLoginModal })));
 const ProductFormModal = lazy(() => import('./components/admin/ProductFormModal').then((m) => ({ default: m.ProductFormModal })));
@@ -186,18 +192,28 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(() => {
     try {
-      const saved = localStorage.getItem('lumesa_current_admin');
+      const saved = sessionStorage.getItem('lumesa_admin_session');
       if (saved) return JSON.parse(saved);
     } catch {
       // fallback
     }
-    return INITIAL_ADMIN_USERS[0]; // Default to Super Admin so user can test immediately
+    return null;
+  });
+
+  const [contactLeads, setContactLeads] = useState<ContactLead[]>(() => {
+    try {
+      const saved = localStorage.getItem('lumesa_contact_leads');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
   });
 
   const hasHydratedProductsRef = useRef(false);
   const hasHydratedOrdersRef = useRef(false);
   const hasHydratedContentRef = useRef(false);
+  const hasHydratedLeadsRef = useRef(false);
   const ordersFetchedFromCloudRef = useRef(false);
+  const leadsFetchedFromCloudRef = useRef(false);
 
   // Sync state changes to LocalStorage (skip redundant initial mount writes)
   useEffect(() => {
@@ -231,11 +247,21 @@ export default function App() {
   }, [siteContent]);
 
   useEffect(() => {
+    if (!hasHydratedLeadsRef.current) {
+      hasHydratedLeadsRef.current = true;
+      return;
+    }
+    try {
+      localStorage.setItem('lumesa_contact_leads', JSON.stringify(contactLeads));
+    } catch {}
+  }, [contactLeads]);
+
+  useEffect(() => {
     try {
       if (currentUser) {
-        localStorage.setItem('lumesa_current_admin', JSON.stringify(currentUser));
+        sessionStorage.setItem('lumesa_admin_session', JSON.stringify(currentUser));
       } else {
-        localStorage.removeItem('lumesa_current_admin');
+        sessionStorage.removeItem('lumesa_admin_session');
       }
     } catch {}
   }, [currentUser]);
@@ -342,36 +368,102 @@ export default function App() {
     return () => { isMounted = false; };
   }, []);
 
-  // Load Orders from Supabase lazily only when entering the Admin Dashboard
-  useEffect(() => {
-    if (activeSection !== 'admin' || ordersFetchedFromCloudRef.current) return;
-    let isMounted = true;
-    ordersFetchedFromCloudRef.current = true;
-    fetchOrdersFromSupabase()
-      .then((cloudOrders) => {
-        if (isMounted && cloudOrders && cloudOrders.length > 0) {
-          setOrders(cloudOrders);
-        }
-      })
-      .catch((err) => {
-        console.warn('Supabase orders fetch skipped:', err);
-      });
-    return () => { isMounted = false; };
-  }, [activeSection]);
+  const handleRefreshOrders = async () => {
+    try {
+      const cloudOrders = await fetchOrdersFromSupabase();
+      if (cloudOrders && cloudOrders.length > 0) {
+        setOrders(cloudOrders);
+      }
+    } catch (err) {
+      console.warn('Supabase orders refresh skipped:', err);
+    }
+  };
 
-  // Cart state
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const handleRefreshLeads = async () => {
+    try {
+      const cloudLeads = await fetchContactLeadsFromSupabase();
+      if (cloudLeads) {
+        setContactLeads(cloudLeads);
+      }
+    } catch (err) {
+      console.warn('Supabase leads refresh skipped:', err);
+    }
+  };
+
+  // Load Orders & Contact Leads from Supabase lazily only when entering the authenticated Admin Dashboard
+  useEffect(() => {
+    if (activeSection !== 'admin' || !currentUser) return;
+    let isMounted = true;
+    if (!ordersFetchedFromCloudRef.current) {
+      ordersFetchedFromCloudRef.current = true;
+      fetchOrdersFromSupabase()
+        .then((cloudOrders) => {
+          if (isMounted && cloudOrders && cloudOrders.length > 0) {
+            setOrders(cloudOrders);
+          }
+        })
+        .catch((err) => {
+          console.warn('Supabase orders fetch skipped:', err);
+        });
+    }
+    if (!leadsFetchedFromCloudRef.current) {
+      leadsFetchedFromCloudRef.current = true;
+      fetchContactLeadsFromSupabase()
+        .then((cloudLeads) => {
+          if (isMounted && cloudLeads && cloudLeads.length > 0) {
+            setContactLeads(cloudLeads);
+          }
+        })
+        .catch((err) => {
+          console.warn('Supabase leads fetch skipped:', err);
+        });
+    }
+    return () => { isMounted = false; };
+  }, [activeSection, currentUser]);
+
+  // Persistent Cart & Applied Coupon state
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('lumesa_cart_items');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string>(() => {
+    try {
+      return localStorage.getItem('lumesa_cart_coupon') || '';
+    } catch {}
+    return '';
+  });
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('lumesa_cart_items', JSON.stringify(cartItems));
+    } catch {}
+  }, [cartItems]);
+
+  useEffect(() => {
+    try {
+      if (appliedCouponCode) {
+        localStorage.setItem('lumesa_cart_coupon', appliedCouponCode);
+      } else {
+        localStorage.removeItem('lumesa_cart_coupon');
+      }
+    } catch {}
+  }, [appliedCouponCode]);
 
   // Public modals
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null);
-  const [comparedProducts, setComparedProducts] = useState<Product[]>([]);
-  const [isComparatorOpen, setIsComparatorOpen] = useState(false);
 
   // Admin modals
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
+  const [pendingAdminRole, setPendingAdminRole] = useState<AdminRole | undefined>(undefined);
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [isOrderDetailOpen, setIsOrderDetailOpen] = useState(false);
@@ -381,8 +473,28 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [prefilledContactSubject, setPrefilledContactSubject] = useState('');
 
+  // Open Admin flow with real login gate
+  const requestAdminAccess = (desiredRole?: AdminRole) => {
+    if (currentUser) {
+      if (desiredRole && currentUser.role !== desiredRole) {
+        handleChangeAdminRole(desiredRole);
+      }
+      setActiveSection('admin');
+      window.location.hash = 'admin';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setPendingAdminRole(desiredRole);
+    setIsAdminLoginOpen(true);
+  };
+
   // Sync section with browser history / hash
   const navigateToSection = (section: AppSection) => {
+    if (section === 'admin' && !currentUser) {
+      setPendingAdminRole(undefined);
+      setIsAdminLoginOpen(true);
+      return;
+    }
     setActiveSection(section);
     window.location.hash = section;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -402,12 +514,16 @@ export default function App() {
         'admin'
       ];
       if (validSections.includes(hash)) {
+        if (hash === 'admin' && !currentUser) {
+          setIsAdminLoginOpen(true);
+          return;
+        }
         setActiveSection(hash);
       }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [currentUser]);
 
   // Cart Handlers
   const handleAddToCart = (product: Product, acquisitionType: 'compra' | 'renta' = 'compra') => {
@@ -447,6 +563,7 @@ export default function App() {
 
   const handleClearCart = () => {
     setCartItems([]);
+    setAppliedCouponCode('');
   };
 
   const handleProceedToCheckout = () => {
@@ -456,7 +573,6 @@ export default function App() {
 
   const handleBuyNow = (product: Product) => {
     setSelectedProduct(null);
-    setIsComparatorOpen(false);
     setIsCartOpen(false);
     setPurchaseProduct(product);
   };
@@ -467,44 +583,81 @@ export default function App() {
     setIsCartOpen(true);
   };
 
-  // When customer completes checkout, register order into Admin Dashboard & Supabase
+  // When customer completes checkout, register order, deduct stock, and increment coupon uses
   const handleOrderCreated = (newOrder: OrderDetails) => {
     setOrders((prev) => [newOrder, ...prev]);
     saveOrderToSupabase(newOrder).catch((e) => console.warn('Supabase saveOrder error:', e));
-  };
 
-  // Comparator Handlers
-  const handleToggleCompare = (product: Product) => {
-    setComparedProducts((prev) => {
-      const exists = prev.some((p) => p.id === product.id);
-      if (exists) {
-        return prev.filter((p) => p.id !== product.id);
+    // Auto-deduct inventory stock for ordered items
+    const orderedQtyById = new Map<string, number>();
+    for (const item of newOrder.items) {
+      orderedQtyById.set(
+        item.product.id,
+        (orderedQtyById.get(item.product.id) || 0) + item.quantity
+      );
+    }
+    if (orderedQtyById.size > 0) {
+      const updatedProductsToSync: Product[] = [];
+      setProducts((prevProducts) =>
+        prevProducts.map((prod) => {
+          const orderedQty = orderedQtyById.get(prod.id);
+          if (!orderedQty) return prod;
+          const currentStock = prod.stockQuantity ?? 5;
+          const nextStock = Math.max(0, currentStock - orderedQty);
+          const updatedProd: Product = {
+            ...prod,
+            stockQuantity: nextStock,
+            inStock: nextStock > 0
+          };
+          updatedProductsToSync.push(updatedProd);
+          return updatedProd;
+        })
+      );
+      updatedProductsToSync.forEach((p) => {
+        saveProductToSupabase(p).catch((e) => console.warn('Supabase stock deduction error:', e));
+      });
+    }
+
+    // Increment coupon usage counter if a coupon was applied
+    if (newOrder.discountCoupon && Array.isArray(siteContent.coupons)) {
+      const codeUpper = newOrder.discountCoupon.trim().toUpperCase();
+      const hasMatch = siteContent.coupons.some(
+        (c) => c.code.trim().toUpperCase() === codeUpper
+      );
+      if (hasMatch) {
+        const nextCoupons = siteContent.coupons.map((c) =>
+          c.code.trim().toUpperCase() === codeUpper
+            ? { ...c, usesCount: (c.usesCount || 0) + 1 }
+            : c
+        );
+        handleSaveSiteContent({
+          ...siteContent,
+          coupons: nextCoupons
+        }).catch((e) => console.warn('Supabase coupon usage update error:', e));
       }
-      if (prev.length >= 5) {
-        return prev;
-      }
-      return [...prev, product];
-    });
+    }
   };
 
-  const handleRemoveCompared = (productId: string) => {
-    setComparedProducts((prev) => prev.filter((p) => p.id !== productId));
+  // Contact leads handlers (persisted in state, localStorage, and Supabase contact_leads)
+  const handleContactLeadSubmitted = async (lead: ContactLead) => {
+    setContactLeads((prev) => [lead, ...prev]);
+    await saveContactLeadToSupabase(lead).catch((e) =>
+      console.warn('Supabase saveContactLead error:', e)
+    );
   };
 
-  const handleClearAllCompared = () => {
-    setComparedProducts([]);
+  const handleUpdateLeadStatus = (leadId: string, status: ContactLeadStatus) => {
+    setContactLeads((prev) =>
+      prev.map((lead) => (lead.id === leadId ? { ...lead, status } : lead))
+    );
+    updateContactLeadStatusInSupabase(leadId, status).catch((e) =>
+      console.warn('Supabase updateContactLeadStatus error:', e)
+    );
   };
 
   // Cross-navigation triggers
   const handleConsultation = (subject: string) => {
     setPrefilledContactSubject(subject);
-    navigateToSection('contacto');
-  };
-
-  const handleQuoteRentalCalculation = (details: { format: string; mode: string; volume: number; estimatedPrice: number }) => {
-    setPrefilledContactSubject(
-      `Cotización formal de Renta: ${details.format}, ${details.mode}, ${details.volume.toLocaleString()} págs/mes (Estimado $${details.estimatedPrice.toLocaleString()} MXN)`
-    );
     navigateToSection('contacto');
   };
 
@@ -632,11 +785,11 @@ export default function App() {
     setProducts(PRODUCTS);
     setOrders(INITIAL_ORDERS);
     setSiteContent(INITIAL_SITE_CONTENT);
-    setCurrentUser(INITIAL_ADMIN_USERS[0]);
+    setContactLeads([]);
     localStorage.removeItem('lumesa_products');
     localStorage.removeItem('lumesa_orders');
     localStorage.removeItem('lumesa_site_content');
-    localStorage.removeItem('lumesa_current_admin');
+    localStorage.removeItem('lumesa_contact_leads');
   };
 
   const handleChangeAdminRole = (role: AdminRole) => {
@@ -668,13 +821,8 @@ export default function App() {
           cartItems={cartItems}
           onOpenCart={() => setIsCartOpen(true)}
           onOpenQuickQuote={() => navigateToSection('contacto')}
-          onOpenAdmin={() => {
-            navigateToSection('admin');
-          }}
-          onSelectRoleAndOpenAdmin={(role) => {
-            handleChangeAdminRole(role);
-            navigateToSection('admin');
-          }}
+          onOpenAdmin={() => requestAdminAccess()}
+          onSelectRoleAndOpenAdmin={(role) => requestAdminAccess(role)}
           currentUser={currentUser}
           showSoftware={siteContent.visibility?.showSoftwareSection ?? false}
           onSearchCatalog={(query) => {
@@ -900,6 +1048,7 @@ export default function App() {
             <ContactSection 
               prefilledSubject={prefilledContactSubject} 
               contactInfo={siteContent.contact}
+              onLeadSubmitted={handleContactLeadSubmitted}
             />
             {(siteContent.visibility?.showCoverageMap ?? true) && (
               <CoverageMapSection 
@@ -916,38 +1065,75 @@ export default function App() {
         {/* 9. SECCIÓN INDEPENDIENTE: PANEL DE CONTROL ADMINISTRATIVO */}
         {/* ========================================================= */}
         {activeSection === 'admin' && (
-          <AdminDashboard
-            currentUser={currentUser || INITIAL_ADMIN_USERS[0]}
-            onLogout={() => {
-              setCurrentUser(null);
-              setIsAdminLoginOpen(true);
-            }}
-            onExitToPublicSite={() => navigateToSection('tienda')}
-            products={products}
-            onSaveProduct={handleSaveProduct}
-            onDeleteProduct={handleDeleteProduct}
-            onImportProducts={handleImportProducts}
-            onClearAllProducts={handleClearAllProducts}
-            onViewProductModal={(prod) => setSelectedProduct(prod)}
-            orders={orders}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            siteContent={siteContent}
-            onSaveSiteContent={handleSaveSiteContent}
-            onResetFactoryData={handleResetFactoryData}
-            onOpenNewProductModal={() => {
-              setProductToEdit(null);
-              setIsProductFormOpen(true);
-            }}
-            onOpenEditProductModal={(prod) => {
-              setProductToEdit(prod);
-              setIsProductFormOpen(true);
-            }}
-            onOpenOrderDetailModal={(ord) => {
-              setOrderToInspect(ord);
-              setIsOrderDetailOpen(true);
-            }}
-            onChangeRole={handleChangeAdminRole}
-          />
+          currentUser ? (
+            <AdminDashboard
+              currentUser={currentUser}
+              onLogout={() => {
+                setCurrentUser(null);
+                setActiveSection('inicio');
+                window.location.hash = 'inicio';
+              }}
+              onExitToPublicSite={() => navigateToSection('tienda')}
+              products={products}
+              onSaveProduct={handleSaveProduct}
+              onDeleteProduct={handleDeleteProduct}
+              onImportProducts={handleImportProducts}
+              onClearAllProducts={handleClearAllProducts}
+              onViewProductModal={(prod) => setSelectedProduct(prod)}
+              orders={orders}
+              onUpdateOrderStatus={handleUpdateOrderStatus}
+              siteContent={siteContent}
+              onSaveSiteContent={handleSaveSiteContent}
+              onResetFactoryData={handleResetFactoryData}
+              onOpenNewProductModal={() => {
+                setProductToEdit(null);
+                setIsProductFormOpen(true);
+              }}
+              onOpenEditProductModal={(prod) => {
+                setProductToEdit(prod);
+                setIsProductFormOpen(true);
+              }}
+              onOpenOrderDetailModal={(ord) => {
+                setOrderToInspect(ord);
+                setIsOrderDetailOpen(true);
+              }}
+              onChangeRole={handleChangeAdminRole}
+              onRefreshOrders={handleRefreshOrders}
+              contactLeads={contactLeads}
+              onRefreshLeads={handleRefreshLeads}
+              onUpdateLeadStatus={handleUpdateLeadStatus}
+            />
+          ) : (
+            <div className="min-h-[70vh] bg-[#0B1526] text-white flex items-center justify-center p-6">
+              <div className="max-w-md w-full bg-[#102540] border border-[#1E3A5F] rounded-3xl p-8 text-center space-y-5 shadow-2xl">
+                <div className="w-14 h-14 rounded-2xl bg-[#182F4F] border border-[#394B61] text-[#F27C36] flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-7 h-7" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-xl font-black text-white">Acceso Restringido</h2>
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    Inicia sesión con tus credenciales administrativas para acceder al panel de LUMESA.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdminLoginOpen(true)}
+                    className="px-5 py-2.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-sm font-bold transition cursor-pointer"
+                  >
+                    Iniciar Sesión Admin
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateToSection('inicio')}
+                    className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition cursor-pointer"
+                  >
+                    Volver al Sitio
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
         )}
         </Suspense>
       </main>
@@ -971,6 +1157,10 @@ export default function App() {
             onUpdateQuantity={handleUpdateQuantity}
             onRemoveItem={handleRemoveItem}
             onProceedToCheckout={handleProceedToCheckout}
+            coupons={siteContent.coupons}
+            paymentConfig={siteContent.paymentConfig}
+            appliedCouponCode={appliedCouponCode}
+            onApplyCoupon={setAppliedCouponCode}
           />
         )}
 
@@ -990,6 +1180,8 @@ export default function App() {
             paymentConfig={siteContent.paymentConfig}
             coupons={siteContent.coupons}
             whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
+            appliedCouponCode={appliedCouponCode}
+            onApplyCoupon={setAppliedCouponCode}
           />
         )}
 
@@ -1000,8 +1192,6 @@ export default function App() {
             onClose={() => setSelectedProduct(null)}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
-            isCompared={comparedProducts.some((p) => p.id === selectedProduct.id)}
-            onToggleCompare={handleToggleCompare}
             whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
           />
         )}
@@ -1016,28 +1206,22 @@ export default function App() {
           />
         )}
 
-        {isComparatorOpen && (
-          <ProductComparatorModal
-            isOpen={isComparatorOpen}
-            onClose={() => setIsComparatorOpen(false)}
-            comparedProducts={comparedProducts}
-            onRemoveProduct={handleRemoveCompared}
-            onClearAll={handleClearAllCompared}
-            onAddToCart={handleAddToCart}
-            onBuyNow={handleBuyNow}
-            whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
-          />
-        )}
-
         {/* Admin Specific Modals */}
         {isAdminLoginOpen && (
           <AdminLoginModal
             isOpen={isAdminLoginOpen}
-            onClose={() => setIsAdminLoginOpen(false)}
+            onClose={() => {
+              setIsAdminLoginOpen(false);
+              setPendingAdminRole(undefined);
+            }}
             currentUser={currentUser}
+            initialRole={pendingAdminRole}
             onLogin={(user) => {
               setCurrentUser(user);
-              navigateToSection('admin');
+              setPendingAdminRole(undefined);
+              setActiveSection('admin');
+              window.location.hash = 'admin';
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
         )}
@@ -1077,7 +1261,7 @@ export default function App() {
       {activeSection !== 'admin' && siteContent.whatsappButton?.enabled !== false && (
         <aside aria-label="Contacto rápido" className="fixed bottom-6 right-6 z-40">
           <a
-            href={`https://wa.me/${(siteContent.whatsappButton?.phone || siteContent.contact.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(siteContent.whatsappButton?.defaultMessage || 'Hola LUMESA, me comunico desde la página web para solicitar cotización y asesoría.')}`}
+            href={`https://wa.me/${formatWhatsAppPhone(siteContent.whatsappButton?.phone || siteContent.contact.whatsapp)}?text=${encodeURIComponent(siteContent.whatsappButton?.defaultMessage || 'Hola LUMESA, me comunico desde la página web para solicitar cotización y asesoría.')}`}
             target="_blank"
             rel="noreferrer"
             className="group flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white p-3.5 sm:px-4 sm:py-3 rounded-full shadow-2xl shadow-emerald-600/40 transition transform hover:scale-105 cursor-pointer"

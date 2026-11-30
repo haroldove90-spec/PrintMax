@@ -31,7 +31,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   categories
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryFileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingGalleryImage, setUploadingGalleryImage] = useState(false);
+  const [newGalleryUrl, setNewGalleryUrl] = useState('');
   const [uploadNotice, setUploadNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [validationError, setValidationError] = useState('');
 
@@ -48,6 +51,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     shortDescription: '',
     description: '',
     image: '',
+    gallery: [],
     active: true,
     inStock: true,
     stockQuantity: 5,
@@ -143,6 +147,55 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     }
   };
 
+  const handleGalleryFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingGalleryImage(true);
+    setUploadNotice(null);
+
+    const res = await uploadProductImageToSupabase(
+      file,
+      `${formData.code || formData.name || 'equipo'}-gal`
+    );
+    setUploadingGalleryImage(false);
+
+    if (res.url) {
+      setFormData((prev) => ({
+        ...prev,
+        gallery: [...(prev.gallery || []), res.url!]
+      }));
+      setUploadNotice({
+        type: 'success',
+        message: 'Imagen adicional subida y agregada a la galería del equipo.'
+      });
+    } else {
+      setUploadNotice({
+        type: 'error',
+        message: res.error || 'No se pudo subir la imagen de galería.'
+      });
+    }
+    if (galleryFileInputRef.current) {
+      galleryFileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const trimmed = newGalleryUrl.trim();
+    if (!trimmed) return;
+    setFormData((prev) => ({
+      ...prev,
+      gallery: [...(prev.gallery || []), trimmed]
+    }));
+    setNewGalleryUrl('');
+  };
+
+  const handleRemoveGalleryImage = (idx: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      gallery: (prev.gallery || []).filter((_, i) => i !== idx)
+    }));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError('');
@@ -177,6 +230,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       shortDescription: formData.shortDescription?.trim() || '',
       description: formData.description?.trim() || '',
       image: formData.image?.trim() || '',
+      gallery: (formData.gallery || []).map((u) => u.trim()).filter(Boolean),
       active: formData.active !== false,
       specs: {
         velocidad: formData.specs?.velocidad || '',
@@ -539,6 +593,88 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     className="w-full text-xs bg-neutral-900 text-white px-3.5 py-2.5 rounded-xl border border-neutral-800 focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
+              </div>
+
+              {/* Galería de imágenes adicionales */}
+              <div className="pt-3 mt-3 border-t border-neutral-800 space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-bold text-neutral-300 uppercase tracking-wider">
+                      Galería de Imágenes Adicionales ({(formData.gallery || []).length})
+                    </span>
+                    <p className="text-[11px] text-neutral-500">
+                      Se muestran en el carrusel al abrir la ficha de compra del equipo.
+                    </p>
+                  </div>
+
+                  <input
+                    ref={galleryFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleGalleryFileSelected}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingGalleryImage}
+                    onClick={() => galleryFileInputRef.current?.click()}
+                    className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {uploadingGalleryImage ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Subiendo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5 text-blue-400" />
+                        <span>Subir Foto a Galería</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="O pega la URL de una imagen adicional..."
+                    value={newGalleryUrl}
+                    onChange={(e) => setNewGalleryUrl(e.target.value)}
+                    className="flex-1 text-xs bg-neutral-900 text-white px-3 py-2 rounded-xl border border-neutral-800 focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddGalleryUrl}
+                    className="px-3 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                  >
+                    Agregar URL
+                  </button>
+                </div>
+
+                {(formData.gallery || []).length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(formData.gallery || []).map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className="relative group w-16 h-16 rounded-xl bg-neutral-900 border border-neutral-800 p-1 flex items-center justify-center"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Galería ${idx + 1}`}
+                          className="max-w-full max-h-full object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveGalleryImage(idx)}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center hover:bg-red-500 cursor-pointer shadow"
+                          title="Quitar de la galería"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

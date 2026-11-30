@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { Product, StoreCategory } from '../types';
 import {
+  allowsRent,
+  allowsSale,
   buildRentalWhatsAppUrl,
   resolveProductDatasheetUrl,
   buildDatasheetDownloadUrl,
@@ -743,26 +745,36 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
 
                       {/* Dual Action Buttons: Rentar ahora (WhatsApp) + Comprar ahora */}
                       <div className="space-y-2 pt-1">
-                        {isEquipment && (
-                          <a
-                            href={buildRentalWhatsAppUrl(product, whatsappPhone)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full py-2.5 px-3 rounded-lg bg-[#169C46] hover:bg-[#13853B] active:bg-[#0F6E30] text-white text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs whitespace-nowrap"
-                          >
-                            <MessageCircle className="w-4 h-4 shrink-0" />
-                            <span>Rentar ahora</span>
-                          </a>
-                        )}
+                        {(() => {
+                          const showRent = isEquipment && allowsRent(product);
+                          const showSale = allowsSale(product) || !showRent;
+                          return (
+                            <>
+                              {showRent && (
+                                <a
+                                  href={buildRentalWhatsAppUrl(product, whatsappPhone)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-full py-2.5 px-3 rounded-lg bg-[#169C46] hover:bg-[#13853B] active:bg-[#0F6E30] text-white text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs whitespace-nowrap"
+                                >
+                                  <MessageCircle className="w-4 h-4 shrink-0" />
+                                  <span>Rentar ahora</span>
+                                </a>
+                              )}
 
-                        <button
-                          type="button"
-                          onClick={() => onBuyNow(product)}
-                          className="w-full py-2.5 px-3 rounded-lg bg-[#102540] hover:bg-[#193860] active:bg-[#0B1B30] text-white text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
-                        >
-                          <ShoppingCart className="w-4 h-4 shrink-0" />
-                          <span>Comprar ahora</span>
-                        </button>
+                              {showSale && (
+                                <button
+                                  type="button"
+                                  onClick={() => onBuyNow(product)}
+                                  className="w-full py-2.5 px-3 rounded-lg bg-[#102540] hover:bg-[#193860] active:bg-[#0B1B30] text-white text-xs sm:text-[13px] font-bold transition flex items-center justify-center gap-2 shadow-xs whitespace-nowrap cursor-pointer"
+                                >
+                                  <ShoppingCart className="w-4 h-4 shrink-0" />
+                                  <span>Comprar ahora</span>
+                                </button>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     </article>
                   );
