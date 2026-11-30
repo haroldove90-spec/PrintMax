@@ -158,7 +158,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                 <span className="text-neutral-300">{order.address}, {order.city}, {order.state} CP {order.postalCode}</span>
               </div>
 
-              <div className="sm:col-span-2 pt-1 flex items-center gap-2">
+              <div className="sm:col-span-2 pt-1 flex flex-wrap items-center gap-2">
                 <span className="text-neutral-500">Método de Pago:</span>
                 <span className="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-700 text-blue-300 font-bold uppercase text-[10px]">
                   {order.paymentMethod === 'mercadopago'
@@ -171,6 +171,16 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                           ? 'PayPal'
                           : 'Orden de Compra / Crédito'}
                 </span>
+                {order.mpPaymentId && (
+                  <span className="px-2 py-0.5 rounded bg-[#009EE3]/15 border border-[#009EE3]/40 text-[#5CC8FF] font-mono font-bold text-[10px]">
+                    MP Pago #{order.mpPaymentId}
+                  </span>
+                )}
+                {order.mpStatus && (
+                  <span className="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-700 text-neutral-200 font-semibold text-[10px] uppercase">
+                    MP: {order.mpStatus}
+                  </span>
+                )}
               </div>
             </div>
 

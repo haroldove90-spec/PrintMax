@@ -89,6 +89,9 @@ CREATE TABLE IF NOT EXISTS public.orders (
   invoice_xml_url TEXT,
   internal_notes TEXT,
   notes TEXT,
+  mp_preference_id TEXT,
+  mp_payment_id TEXT,
+  mp_status TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -102,6 +105,9 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_status TEXT DEFAULT '
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_pdf_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_xml_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS internal_notes TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS mp_preference_id TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS mp_payment_id TEXT;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS mp_status TEXT;
 
 -- 4. TABLA: contact_leads (Solicitudes del formulario de Contacto y cotizaciones)
 CREATE TABLE IF NOT EXISTS public.contact_leads (
@@ -589,6 +595,17 @@ SET
   ),
   updated_at = timezone('utc'::text, now())
 WHERE id = 'lumesa_main';
+
+-- Limpiar cualquier accessToken antiguo en site_content (el token privado vive únicamente en el servidor)
+UPDATE public.site_content
+SET content = jsonb_set(content, '{paymentConfig,mercadoPago,accessToken}', '""'::jsonb, false)
+WHERE id = 'lumesa_main' AND content #> '{paymentConfig,mercadoPago}' IS NOT NULL;
+
+-- Asegurar modalidad Venta y Renta en TASKalfa MZ2501ci
+UPDATE public.products
+SET specs = jsonb_set(COALESCE(specs, '{}'::jsonb), '{listingType}', '"ambos"'::jsonb, true),
+    updated_at = timezone('utc'::text, now())
+WHERE code = 'TASKALFA-MZ2501CI';
 
 -- ==============================================================================
 -- VERIFICACIÓN FINAL DE TABLAS CREADAS EN SUPABASE

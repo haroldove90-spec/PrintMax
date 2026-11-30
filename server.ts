@@ -1,0 +1,129 @@
+import 'dotenv/config';
+import express from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createMercadoPagoPreference,
+  getMercadoPagoStatus,
+  resolveSafeBaseUrl,
+  verifyAndSyncMercadoPagoPayment,
+  verifyMercadoPagoWebhookSignature
+} from './server/mercadopagoService';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+async function startServer() {
+  const app = express();
+  const PORT = Number(process.env.PORT) || 3000;
+
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '1mb' }));
+
+  // ============================================================================
+  // MERCADO PAGO API ROUTES (Server-Side Only — Secrets Never Exposed to Browser)
+  // ============================================================================
+
+  app.get('/api/mercadopago/status', (req, res) => {
+    const baseUrl = resolveSafeBaseUrl(req.get('host'), req.protocol);
+    res.json(getMercadoPagoStatus(baseUrl));
+  });
+
+  app.post('/api/mercadopago/create-preference', async (req, res) => {
+    const baseUrl = resolveSafeBaseUrl(req.get('host'), req.protocol);
+    const result = await createMercadoPagoPreference(req.body || {}, baseUrl);
+
+    if (!result.ok) {
+      res.status(result.statusCode).json({
+        ok: false,
+        code: result.code,
+        error: result.error
+      });
+      return;
+    }
+
+    res.json(result);
+  });
+
+  app.get('/api/mercadopago/verify-payment', async (req, res) => {
+    const paymentId = String(req.query.payment_id || req.query.collection_id || '');
+    const orderId = req.query.order_id ? String(req.query.order_id) : undefined;
+
+    const result = await verifyAndSyncMercadoPagoPayment(paymentId, orderId);
+    if (!result.ok) {
+      res.status(result.statusCode).json({ ok: false, error: result.error });
+      return;
+    }
+
+    res.json(result);
+  });
+
+  app.get('/api/mercadopago/webhook', (_req, res) => {
+    res.status(200).json({ ok: true, service: 'lumesa-mercadopago-webhook' });
+  });
+
+  app.post('/api/mercadopago/webhook', async (req, res) => {
+    try {
+      const eventType = String(req.body?.type || req.query?.topic || req.query?.type || '');
+      const rawDataId = String(
+        req.body?.data?.id ||
+          req.query?.['data.id'] ||
+          req.query?.id ||
+          ''
+      ).trim();
+
+      if (!rawDataId) {
+        res.status(200).json({ received: true, ignored: true });
+        return;
+      }
+
+      // Verify optional HMAC signature when MERCADOPAGO_WEBHOOK_SECRET is configured
+      const isValidSig = verifyMercadoPagoWebhookSignature(
+        req.get('x-signature'),
+        req.get('x-request-id'),
+        rawDataId
+      );
+
+      if (!isValidSig) {
+        res.status(401).json({ ok: false, error: 'Firma de webhook inválida.' });
+        return;
+      }
+
+      if (!eventType || eventType.includes('payment')) {
+        await verifyAndSyncMercadoPagoPayment(rawDataId);
+      }
+
+      res.status(200).json({ received: true });
+    } catch (err) {
+      console.error('Webhook processing error:', err instanceof Error ? err.message : 'unknown');
+      res.status(200).json({ received: true });
+    }
+  });
+
+  // ============================================================================
+  // VITE DEV MIDDLEWARE OR PRODUCTION STATIC ASSETS
+  // ============================================================================
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa'
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`LUMESA server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

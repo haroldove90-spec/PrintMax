@@ -91,11 +91,25 @@ export async function fetchSiteContentFromSupabase(): Promise<SiteContent | null
 
 export async function saveSiteContentToSupabase(content: SiteContent): Promise<boolean> {
   try {
+    // Defense-in-depth: never store private Mercado Pago access tokens in public site_content
+    const sanitizedContent: SiteContent = content.paymentConfig?.mercadoPago
+      ? {
+          ...content,
+          paymentConfig: {
+            ...content.paymentConfig,
+            mercadoPago: {
+              ...content.paymentConfig.mercadoPago,
+              accessToken: ''
+            }
+          }
+        }
+      : content;
+
     const { error } = await supabase
       .from('site_content')
       .upsert({
         id: 'lumesa_main',
-        content,
+        content: sanitizedContent,
         updated_at: new Date().toISOString()
       }, { onConflict: 'id' });
 
@@ -404,7 +418,10 @@ export async function fetchOrdersFromSupabase(): Promise<OrderDetails[] | null> 
         invoicePdfUrl: item.invoice_pdf_url || item.invoicePdfUrl,
         invoiceXmlUrl: item.invoice_xml_url || item.invoiceXmlUrl,
         internalNotes: item.internal_notes || item.internalNotes,
-        notes: item.notes
+        notes: item.notes,
+        mpPreferenceId: item.mp_preference_id || item.mpPreferenceId || undefined,
+        mpPaymentId: item.mp_payment_id || item.mpPaymentId || undefined,
+        mpStatus: item.mp_status || item.mpStatus || undefined
       }));
     }
     return [];
@@ -416,41 +433,55 @@ export async function fetchOrdersFromSupabase(): Promise<OrderDetails[] | null> 
 
 export async function saveOrderToSupabase(order: OrderDetails): Promise<boolean> {
   try {
+    const baseRow = {
+      order_id: order.orderId,
+      customer_name: order.customerName,
+      company_name: order.companyName,
+      rfc: order.rfc,
+      cfdi_use: order.cfdiUse || null,
+      tax_regime: order.taxRegime || null,
+      email: order.email,
+      phone: order.phone,
+      address: order.address,
+      city: order.city,
+      state: order.state,
+      postal_code: order.postalCode,
+      payment_method: order.paymentMethod,
+      items: order.items,
+      subtotal: order.subtotal,
+      tax: order.tax,
+      shipping: order.shipping,
+      discount_coupon: order.discountCoupon || null,
+      discount_amount: order.discountAmount || 0,
+      total: order.total,
+      date: order.date,
+      status: order.status,
+      tracking_number: order.trackingNumber || null,
+      invoice_status: order.invoiceStatus || 'pendiente',
+      invoice_pdf_url: order.invoicePdfUrl || null,
+      invoice_xml_url: order.invoiceXmlUrl || null,
+      internal_notes: order.internalNotes || null,
+      notes: order.notes || null,
+      created_at: new Date().toISOString()
+    };
+
+    const fullRow = {
+      ...baseRow,
+      mp_preference_id: order.mpPreferenceId || null,
+      mp_payment_id: order.mpPaymentId || null,
+      mp_status: order.mpStatus || null
+    };
+
     const { error } = await supabase
       .from('orders')
-      .upsert({
-        order_id: order.orderId,
-        customer_name: order.customerName,
-        company_name: order.companyName,
-        rfc: order.rfc,
-        cfdi_use: order.cfdiUse || null,
-        tax_regime: order.taxRegime || null,
-        email: order.email,
-        phone: order.phone,
-        address: order.address,
-        city: order.city,
-        state: order.state,
-        postal_code: order.postalCode,
-        payment_method: order.paymentMethod,
-        items: order.items,
-        subtotal: order.subtotal,
-        tax: order.tax,
-        shipping: order.shipping,
-        discount_coupon: order.discountCoupon || null,
-        discount_amount: order.discountAmount || 0,
-        total: order.total,
-        date: order.date,
-        status: order.status,
-        tracking_number: order.trackingNumber || null,
-        invoice_status: order.invoiceStatus || 'pendiente',
-        invoice_pdf_url: order.invoicePdfUrl || null,
-        invoice_xml_url: order.invoiceXmlUrl || null,
-        internal_notes: order.internalNotes || null,
-        notes: order.notes || null,
-        created_at: new Date().toISOString()
-      }, { onConflict: 'order_id' });
+      .upsert(fullRow, { onConflict: 'order_id' });
 
     if (error) {
+      // Graceful fallback if optional mp_* columns have not yet been migrated in Supabase
+      if (error.message.toLowerCase().includes('mp_') || error.message.toLowerCase().includes('column')) {
+        const retry = await supabase.from('orders').upsert(baseRow, { onConflict: 'order_id' });
+        if (!retry.error) return true;
+      }
       console.error('Supabase saveOrder error:', error.message);
       return false;
     }

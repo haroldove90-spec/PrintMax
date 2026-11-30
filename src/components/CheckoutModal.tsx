@@ -131,14 +131,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     billingEmail: ''
   });
 
-  // 05.4.5 Método de pago (referencial / simulación)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodKey>('tarjeta');
+  // 05.4.5 Método de pago (Mercado Pago Checkout Pro + Transferencia SPEI + Tarjeta/PayPal)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodKey>(
+    paymentConfig?.mercadoPago?.enabled !== false ? 'mercadopago' : 'spei'
+  );
   const [cardData, setCardData] = useState({
     number: '',
     holder: '',
     expiry: '',
     cvv: ''
   });
+
+  const [mpGatewayStatus, setMpGatewayStatus] = useState<{
+    checked: boolean;
+    configured: boolean;
+    mode: 'sandbox' | 'production' | 'unconfigured';
+  }>({
+    checked: false,
+    configured: false,
+    mode: 'unconfigured'
+  });
+  const [mpError, setMpError] = useState<string | null>(null);
+  const [mpCheckoutUrl, setMpCheckoutUrl] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -153,8 +167,34 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setIsSubmitting(false);
       setConfirmedOrder(null);
       setCouponError('');
+      setMpError(null);
+      setMpCheckoutUrl(null);
+      setPaymentMethod(paymentConfig?.mercadoPago?.enabled !== false ? 'mercadopago' : 'spei');
     }
-  }, [isOpen]);
+  }, [isOpen, paymentConfig?.mercadoPago?.enabled]);
+
+  // Check Mercado Pago server readiness when entering the payment stage
+  useEffect(() => {
+    if (!isOpen || stage !== 'pago') return;
+    let active = true;
+    fetch('/api/mercadopago/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        setMpGatewayStatus({
+          checked: true,
+          configured: Boolean(data?.configured),
+          mode: data?.mode || 'unconfigured'
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setMpGatewayStatus({ checked: true, configured: false, mode: 'unconfigured' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, stage]);
 
   // Keep coupon text box synced with external coupon state without resetting stage/confirmation
   useEffect(() => {
@@ -406,75 +446,153 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     setStage('resumen');
   };
 
-  const handleConfirmOrder = () => {
+  const handleConfirmOrder = async () => {
     if (items.length === 0) return;
     if (!validatePaymentStep()) return;
 
+    setMpError(null);
+    setMpCheckoutUrl(null);
     setIsSubmitting(true);
 
+    const orderNumber = `#LM-${Math.floor(10000 + Math.random() * 90000)}`;
+    const fullAddress = [
+      `${shippingData.street.trim()} #${shippingData.extNumber.trim()}`,
+      shippingData.intNumber.trim() ? `Int. ${shippingData.intNumber.trim()}` : '',
+      `Col. ${shippingData.neighborhood.trim()}`
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+    const billingSummary = needsInvoice
+      ? `Contacto facturación: ${invoiceData.billingName} | Tel: ${invoiceData.billingPhone} | Correo CFDI: ${invoiceData.billingEmail}`
+      : 'Sin factura requerida';
+
+    const combinedNotes = [
+      shippingData.references.trim() ? `Referencias: ${shippingData.references.trim()}` : '',
+      billingSummary
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const baseOrder: OrderDetails = {
+      orderId: orderNumber,
+      customerName: contactData.fullName.trim(),
+      companyName: needsInvoice ? invoiceData.razonSocial.trim() : contactData.fullName.trim(),
+      rfc: needsInvoice ? invoiceData.rfc.trim().toUpperCase() : '',
+      cfdiUse: needsInvoice ? invoiceData.cfdiUse : undefined,
+      taxRegime: needsInvoice ? invoiceData.taxRegime : undefined,
+      email: contactData.email.trim(),
+      phone: contactData.phone.trim(),
+      address: fullAddress,
+      city: shippingData.city.trim(),
+      state: shippingData.state.trim(),
+      postalCode: shippingData.postalCode.trim(),
+      paymentMethod,
+      items: [...items],
+      subtotal,
+      discountCoupon: activeCoupon?.code,
+      discountAmount: discountAmount > 0 ? discountAmount : undefined,
+      tax,
+      shipping: shippingCost,
+      total,
+      invoiceStatus: needsInvoice ? 'pendiente' : 'no_requerida',
+      date: new Date().toLocaleDateString('es-MX', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      // Importante: nunca marcar como pagado hasta confirmación real de la pasarela o webhook
+      status: 'pendiente',
+      notes: combinedNotes
+    };
+
+    // Real Mercado Pago Checkout Pro flow when server credentials are configured
+    if (paymentMethod === 'mercadopago' && mpGatewayStatus.configured) {
+      if (total <= 0) {
+        setIsSubmitting(false);
+        setMpError(
+          'El total del pedido es $0.00 MXN. Para cobrar en línea con Mercado Pago, el producto debe tener un precio mayor a $0.'
+        );
+        return;
+      }
+
+      try {
+        const prefRes = await fetch('/api/mercadopago/create-preference', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: orderNumber,
+            items: items.map((it) => ({
+              id: it.product.id,
+              title: it.product.name,
+              quantity: it.quantity,
+              unitPrice:
+                it.acquisitionType === 'renta' && it.product.rentalPriceMonthly
+                  ? it.product.rentalPriceMonthly
+                  : it.product.price
+            })),
+            subtotal,
+            tax,
+            shipping: shippingCost,
+            discountAmount,
+            total,
+            payer: {
+              name: contactData.fullName.trim(),
+              email: contactData.email.trim(),
+              phone: contactData.phone.trim()
+            },
+            sandboxMode: paymentConfig?.mercadoPago?.sandboxMode ?? true,
+            acceptedMethods: paymentConfig?.mercadoPago?.acceptedMethods
+          })
+        });
+
+        const prefData = await prefRes.json().catch(() => ({}));
+        if (!prefRes.ok || !prefData?.ok || !prefData?.checkoutUrl) {
+          setIsSubmitting(false);
+          setMpError(
+            prefData?.error ||
+              'No se pudo iniciar la pasarela de Mercado Pago. Intenta nuevamente o selecciona Transferencia SPEI.'
+          );
+          return;
+        }
+
+        const orderWithMp: OrderDetails = {
+          ...baseOrder,
+          mpPreferenceId: prefData.preferenceId,
+          mpStatus: 'preference_created'
+        };
+
+        setMpCheckoutUrl(prefData.checkoutUrl);
+        setConfirmedOrder(orderWithMp);
+        setIsSubmitting(false);
+        setStage('confirmacion');
+        onClearCart();
+        onOrderCreated?.(orderWithMp);
+
+        // Redirect cleanly outside iframe; inside iframe the confirmation screen displays the 1-click Mercado Pago link
+        if (window.self === window.top) {
+          window.location.assign(prefData.checkoutUrl);
+        }
+        return;
+      } catch {
+        setIsSubmitting(false);
+        setMpError(
+          'Error de conexión al contactar el servidor de Mercado Pago. Intenta nuevamente.'
+        );
+        return;
+      }
+    }
+
+    // Standard order registration (SPEI / Tarjeta / PayPal / Mercado Pago pending server token)
     setTimeout(() => {
-      const orderNumber = `#LM-${Math.floor(10000 + Math.random() * 90000)}`;
-      const fullAddress = [
-        `${shippingData.street.trim()} #${shippingData.extNumber.trim()}`,
-        shippingData.intNumber.trim() ? `Int. ${shippingData.intNumber.trim()}` : '',
-        `Col. ${shippingData.neighborhood.trim()}`
-      ]
-        .filter(Boolean)
-        .join(', ');
-
-      const billingSummary = needsInvoice
-        ? `Contacto facturación: ${invoiceData.billingName} | Tel: ${invoiceData.billingPhone} | Correo CFDI: ${invoiceData.billingEmail}`
-        : 'Sin factura requerida';
-
-      const combinedNotes = [
-        shippingData.references.trim() ? `Referencias: ${shippingData.references.trim()}` : '',
-        billingSummary
-      ]
-        .filter(Boolean)
-        .join(' · ');
-
-      const order: OrderDetails = {
-        orderId: orderNumber,
-        customerName: contactData.fullName.trim(),
-        companyName: needsInvoice ? invoiceData.razonSocial.trim() : contactData.fullName.trim(),
-        rfc: needsInvoice ? invoiceData.rfc.trim().toUpperCase() : '',
-        cfdiUse: needsInvoice ? invoiceData.cfdiUse : undefined,
-        taxRegime: needsInvoice ? invoiceData.taxRegime : undefined,
-        email: contactData.email.trim(),
-        phone: contactData.phone.trim(),
-        address: fullAddress,
-        city: shippingData.city.trim(),
-        state: shippingData.state.trim(),
-        postalCode: shippingData.postalCode.trim(),
-        paymentMethod,
-        items: [...items],
-        subtotal,
-        discountCoupon: activeCoupon?.code,
-        discountAmount: discountAmount > 0 ? discountAmount : undefined,
-        tax,
-        shipping: shippingCost,
-        total,
-        invoiceStatus: needsInvoice ? 'pendiente' : 'no_requerida',
-        date: new Date().toLocaleDateString('es-MX', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        }),
-        // Importante: nunca marcar como pagado hasta confirmación real de la pasarela
-        status: 'pendiente',
-        notes: combinedNotes
-      };
-
-      setConfirmedOrder(order);
+      setConfirmedOrder(baseOrder);
       setIsSubmitting(false);
       setStage('confirmacion');
       onClearCart();
-      if (onOrderCreated) {
-        onOrderCreated(order);
-      }
-    }, 800);
+      onOrderCreated?.(baseOrder);
+    }, 500);
   };
 
   const handleBackToCartClick = () => {
@@ -1950,34 +2068,105 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         Al finalizar, tu pedido quedará registrado y podrás enviar tu comprobante SPEI por WhatsApp con tu número de folio.
                       </p>
                     </div>
+                  ) : paymentMethod === 'mercadopago' ? (
+                    <div className="p-4 rounded-xl bg-[#F4FAFE] border border-[#009EE3]/30 space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-extrabold text-[#102540] text-sm flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-[#009EE3] text-white text-[10px] font-black flex items-center justify-center">
+                            MP
+                          </span>
+                          <span>Mercado Pago Checkout Pro</span>
+                        </div>
+                        {mpGatewayStatus.checked && (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              mpGatewayStatus.configured
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                : 'bg-amber-100 text-amber-900 border border-amber-200'
+                            }`}
+                          >
+                            {mpGatewayStatus.configured
+                              ? mpGatewayStatus.mode === 'sandbox'
+                                ? 'Activo (Modo Pruebas)'
+                                : 'Pasarela Activa'
+                              : 'Credencial pendiente'}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-slate-600 leading-relaxed">
+                        {mpGatewayStatus.configured
+                          ? 'Al continuar, registraremos tu pedido y te redirigiremos a la pasarela segura oficial de Mercado Pago para completar tu pago.'
+                          : 'La integración con Mercado Pago ya está lista. En cuanto el administrador configure la credencial del servidor, este botón redirigirá automáticamente a la pasarela oficial. Mientras tanto, tu pedido quedará registrado como pendiente de pago.'}
+                      </p>
+
+                      {/* Métodos habilitados desde el Admin */}
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {paymentConfig?.mercadoPago?.acceptedMethods?.creditCard !== false && (
+                          <span className="px-2 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+                            Tarjeta de crédito
+                          </span>
+                        )}
+                        {paymentConfig?.mercadoPago?.acceptedMethods?.debitCard !== false && (
+                          <span className="px-2 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+                            Tarjeta de débito
+                          </span>
+                        )}
+                        {paymentConfig?.mercadoPago?.acceptedMethods?.ticketOxxo !== false && (
+                          <span className="px-2 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+                            OXXO Pay
+                          </span>
+                        )}
+                        {paymentConfig?.mercadoPago?.acceptedMethods?.spei !== false && (
+                          <span className="px-2 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">
+                            Transferencia SPEI
+                          </span>
+                        )}
+                      </div>
+
+                      {total <= 0 && (
+                        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2">
+                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <span>
+                            Este pedido tiene un total de <strong>$0.00 MXN</strong>. Para procesar un cobro real con Mercado Pago, el producto debe tener un precio asignado mayor a $0.
+                          </span>
+                        </div>
+                      )}
+
+                      {mpError && (
+                        <div
+                          role="alert"
+                          className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold flex items-start gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                          <span>{mpError}</span>
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-xs text-slate-600">
                       Al continuar, registraremos tu pedido con{' '}
                       <strong className="text-[#102540]">
-                        {paymentMethod === 'paypal'
-                          ? 'PayPal'
-                          : paymentMethod === 'mercadopago'
-                            ? 'Mercado Pago'
-                            : 'Transferencia bancaria'}
+                        {paymentMethod === 'paypal' ? 'PayPal' : 'Transferencia bancaria'}
                       </strong>{' '}
                       pendiente de verificación de pago.
                     </div>
                   )}
                 </div>
 
-                {/* Right: Resumen del pedido + Aviso métodos por definir */}
+                {/* Right: Resumen del pedido + Aviso de seguridad de pago */}
                 <div className="lg:col-span-5 space-y-4">
                   {renderOrderSummaryCard()}
 
-                  <div className="p-4 rounded-2xl bg-[#FFF6EE] border border-amber-200/90 text-xs text-amber-950 flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-[#F27C36] shrink-0 mt-0.5" />
+                  <div className="p-4 rounded-2xl bg-[#F4FAFE] border border-[#009EE3]/25 text-xs text-slate-700 flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-[#009EE3] shrink-0 mt-0.5" />
                     <div>
                       <div className="font-extrabold text-[#102540] mb-0.5">
-                        Métodos de pago pendientes por definir
+                        Pago protegido y trazabilidad de pedido
                       </div>
-                      <p className="text-slate-700 leading-relaxed">
-                        Los métodos de pago mostrados son referenciales. Se confirmarán en la
-                        siguiente etapa del proyecto.
+                      <p className="text-slate-600 leading-relaxed">
+                        Los pagos con Mercado Pago se procesan directamente en la pasarela oficial
+                        con actualización automática del estatus de tu pedido.
                       </p>
                     </div>
                   </div>
@@ -1991,6 +2180,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 type="button"
                 onClick={() => {
                   setErrors({});
+                  setMpError(null);
                   setStage('resumen');
                 }}
                 className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
@@ -2003,10 +2193,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 type="button"
                 disabled={isSubmitting || items.length === 0}
                 onClick={handleConfirmOrder}
-                className="px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl bg-[#F27C36] hover:bg-[#d96624] disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold transition inline-flex items-center gap-2 shadow-md cursor-pointer"
+                className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold transition inline-flex items-center gap-2 shadow-md cursor-pointer ${
+                  paymentMethod === 'mercadopago' && mpGatewayStatus.configured
+                    ? 'bg-[#009EE3] hover:bg-[#0086C3]'
+                    : 'bg-[#F27C36] hover:bg-[#d96624]'
+                }`}
               >
                 <Lock className="w-4 h-4" />
-                <span>{isSubmitting ? 'Registrando pedido...' : 'Pagar ahora'}</span>
+                <span>
+                  {isSubmitting
+                    ? paymentMethod === 'mercadopago' && mpGatewayStatus.configured
+                      ? 'Conectando con Mercado Pago...'
+                      : 'Registrando pedido...'
+                    : paymentMethod === 'mercadopago' && mpGatewayStatus.configured
+                      ? 'Pagar con Mercado Pago'
+                      : 'Confirmar pedido'}
+                </span>
                 {!isSubmitting && <ArrowRight className="w-4 h-4" />}
               </button>
             </div>
@@ -2034,6 +2236,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="inline-block px-5 py-2 rounded-full bg-[#EEF2F7] text-[#102540] text-sm font-extrabold tabular-nums">
                 Número de pedido: {confirmedOrder.orderId}
               </div>
+
+              {mpCheckoutUrl && (
+                <div className="pt-2 flex flex-col items-center gap-2">
+                  <a
+                    href={mpCheckoutUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#009EE3] hover:bg-[#0086C3] text-white text-sm font-extrabold shadow-md transition"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>Continuar a pagar en Mercado Pago</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </a>
+                  <p className="text-[11px] text-slate-500">
+                    Si no fuiste redirigido automáticamente, haz clic en el botón azul para completar tu pago.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* 2-Column Order Recap */}

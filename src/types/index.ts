@@ -120,6 +120,9 @@ export interface OrderDetails {
   invoiceXmlUrl?: string;
   cfdiUse?: string;
   taxRegime?: string;
+  mpPreferenceId?: string;
+  mpPaymentId?: string;
+  mpStatus?: string;
 }
 
 export type ContactLeadStatus = 'nuevo' | 'en_seguimiento' | 'atendido';
@@ -152,7 +155,7 @@ export interface PaymentConfig {
   mercadoPago: {
     enabled: boolean;
     publicKey: string;
-    accessToken: string;
+    accessToken?: string;
     sandboxMode: boolean;
     acceptedMethods: {
       creditCard: boolean;

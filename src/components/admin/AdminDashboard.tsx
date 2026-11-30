@@ -738,8 +738,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [paymentConfigState, setPaymentConfigState] = useState<PaymentConfig>(
     siteContent.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig!
   );
-  const [showMpSecretToken, setShowMpSecretToken] = useState(false);
+  const [mpServerStatus, setMpServerStatus] = useState<{
+    loading: boolean;
+    configured: boolean;
+    mode: 'sandbox' | 'production' | 'unconfigured';
+    webhookUrl: string;
+    webhookSecretConfigured: boolean;
+  }>({
+    loading: false,
+    configured: false,
+    mode: 'unconfigured',
+    webhookUrl: '',
+    webhookSecretConfigured: false
+  });
+  const [mpWebhookCopied, setMpWebhookCopied] = useState(false);
   const [paymentsSaveNotice, setPaymentsSaveNotice] = useState(false);
+
+  const fetchMpServerStatus = React.useCallback(async () => {
+    setMpServerStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch('/api/mercadopago/status');
+      if (res.ok) {
+        const data = await res.json();
+        setMpServerStatus({
+          loading: false,
+          configured: Boolean(data.configured),
+          mode: data.mode || 'unconfigured',
+          webhookUrl: data.webhookUrl || `${window.location.origin}/api/mercadopago/webhook?source_news=webhooks`,
+          webhookSecretConfigured: Boolean(data.webhookSecretConfigured)
+        });
+        return;
+      }
+    } catch {
+      // Fallback if API route unavailable
+    }
+    setMpServerStatus({
+      loading: false,
+      configured: false,
+      mode: 'unconfigured',
+      webhookUrl: `${window.location.origin}/api/mercadopago/webhook?source_news=webhooks`,
+      webhookSecretConfigured: false
+    });
+  }, []);
+
+  React.useEffect(() => {
+    if (activeTab === 'payments') {
+      fetchMpServerStatus();
+    }
+  }, [activeTab, fetchMpServerStatus]);
 
   const [couponsList, setCouponsList] = useState<DiscountCoupon[]>(
     siteContent.coupons || INITIAL_SITE_CONTENT.coupons || []
@@ -2502,28 +2548,72 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-neutral-400">Token de Acceso Privado (Access Token):</label>
-                      <button
-                        type="button"
-                        onClick={() => setShowMpSecretToken(!showMpSecretToken)}
-                        className="text-[11px] text-blue-400 hover:text-blue-300 flex items-center space-x-1"
-                      >
-                        {showMpSecretToken ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        <span>{showMpSecretToken ? 'Ocultar' : 'Mostrar'}</span>
-                      </button>
+                  {/* Estado seguro del servidor (Access Token vive únicamente en variables de entorno) */}
+                  <div className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[#009EE3]" />
+                        <span>Credencial Privada en Servidor</span>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border ${
+                            mpServerStatus.configured
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          }`}
+                        >
+                          {mpServerStatus.loading
+                            ? 'Verificando...'
+                            : mpServerStatus.configured
+                              ? `Conectado (${mpServerStatus.mode === 'sandbox' ? 'Sandbox' : 'Producción'})`
+                              : 'Pendiente de configurar'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={fetchMpServerStatus}
+                          className="text-[11px] text-blue-400 hover:text-blue-300 font-semibold cursor-pointer"
+                        >
+                          Verificar
+                        </button>
+                      </div>
                     </div>
-                    <input
-                      type={showMpSecretToken ? 'text' : 'password'}
-                      placeholder="TEST-xxxx o APP_USR-xxxx"
-                      value={paymentConfigState.mercadoPago.accessToken}
-                      onChange={(e) => setPaymentConfigState({
-                        ...paymentConfigState,
-                        mercadoPago: { ...paymentConfigState.mercadoPago, accessToken: e.target.value.trim() }
-                      })}
-                      className="w-full bg-neutral-900 text-white px-3 py-2.5 rounded-xl border border-neutral-800 focus:border-blue-500 font-mono text-xs"
-                    />
+
+                    <p className="text-[11px] text-neutral-400 leading-relaxed">
+                      Por seguridad, el <strong className="text-neutral-200">Access Token privado</strong> nunca se guarda en la base pública ni en el navegador. Cuando tengas tu cuenta de Mercado Pago Developers, agrega la variable de entorno{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-black text-[#5CC8FF] font-mono">
+                        MERCADOPAGO_ACCESS_TOKEN
+                      </code>{' '}
+                      (y opcionalmente{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-black text-[#5CC8FF] font-mono">
+                        MERCADOPAGO_WEBHOOK_SECRET
+                      </code>
+                      ) en Vercel o en el servidor.
+                    </p>
+
+                    {mpServerStatus.webhookUrl && (
+                      <div className="pt-1 space-y-1">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                          URL de Webhook para Mercado Pago Developers:
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <code className="flex-1 truncate px-2.5 py-1.5 rounded-lg bg-black border border-neutral-800 text-[11px] text-neutral-200 font-mono">
+                            {mpServerStatus.webhookUrl}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(mpServerStatus.webhookUrl);
+                              setMpWebhookCopied(true);
+                              setTimeout(() => setMpWebhookCopied(false), 2000);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                          >
+                            {mpWebhookCopied ? 'Copiado' : 'Copiar'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div>

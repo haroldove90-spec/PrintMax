@@ -43,7 +43,11 @@ import {
   Building2, 
   ArrowRight, 
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  X
 } from 'lucide-react';
 
 // Code-split sections and heavy modals so initial page loads stay fast and lightweight
@@ -572,6 +576,93 @@ export default function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, [currentUser]);
+
+  // Handle return from Mercado Pago Checkout Pro (?mp_return=success|pending|failure&order_id=...&payment_id=...)
+  const [mpReturnBanner, setMpReturnBanner] = useState<{
+    status: 'approved' | 'pending' | 'failure';
+    orderId: string;
+    paymentId?: string;
+    verifying: boolean;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mpReturn = params.get('mp_return');
+    const orderId = params.get('order_id') || params.get('external_reference') || '';
+    const paymentId = params.get('payment_id') || params.get('collection_id') || '';
+
+    if (!mpReturn) return;
+
+    // Clean query params from browser URL cleanly
+    const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    const initialStatus: 'approved' | 'pending' | 'failure' =
+      mpReturn === 'success' ? 'approved' : mpReturn === 'pending' ? 'pending' : 'failure';
+
+    if (initialStatus === 'approved' || initialStatus === 'pending') {
+      setCartItems([]);
+      setAppliedCouponCode('');
+    }
+
+    setMpReturnBanner({
+      status: initialStatus,
+      orderId,
+      paymentId: paymentId || undefined,
+      verifying: Boolean(paymentId),
+      message:
+        initialStatus === 'approved'
+          ? 'Tu pago fue recibido en Mercado Pago. Estamos confirmando el estatus con el servidor...'
+          : initialStatus === 'pending'
+            ? 'Tu pago se encuentra pendiente de acreditación (OXXO / SPEI). En cuanto se confirme, actualizaremos tu pedido automáticamente.'
+            : 'El pago no fue completado en Mercado Pago. Puedes reintentarlo o elegir Transferencia SPEI.'
+    });
+
+    if (paymentId) {
+      fetch(
+        `/api/mercadopago/verify-payment?payment_id=${encodeURIComponent(paymentId)}${
+          orderId ? `&order_id=${encodeURIComponent(orderId)}` : ''
+        }`
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.ok && data.payment) {
+            const verifiedStatus: 'approved' | 'pending' | 'failure' =
+              data.payment.orderStatus === 'pagado'
+                ? 'approved'
+                : data.payment.orderStatus === 'cancelado'
+                  ? 'failure'
+                  : 'pending';
+
+            setMpReturnBanner({
+              status: verifiedStatus,
+              orderId: data.payment.orderId || orderId,
+              paymentId: data.payment.paymentId,
+              verifying: false,
+              message:
+                verifiedStatus === 'approved'
+                  ? '¡Pago verificado y aprobado! Tu pedido quedó marcado como pagado en LUMESA.'
+                  : verifiedStatus === 'pending'
+                    ? 'Pago registrado en espera de acreditación. Tu pedido se actualizará automáticamente al confirmarse.'
+                    : 'El pago fue rechazado o cancelado por la pasarela. Puedes intentar nuevamente.'
+            });
+            fetchOrdersFromSupabase()
+              .then((cloudOrders) => {
+                if (cloudOrders) setOrders(cloudOrders);
+              })
+              .catch(() => {});
+          } else {
+            setMpReturnBanner((prev) =>
+              prev ? { ...prev, verifying: false } : null
+            );
+          }
+        })
+        .catch(() => {
+          setMpReturnBanner((prev) => (prev ? { ...prev, verifying: false } : null));
+        });
+    }
+  }, []);
 
   // Cart Handlers (with stock ceiling enforcement)
   const handleAddToCart = (product: Product, acquisitionType: 'compra' | 'renta' = 'compra') => {
@@ -1324,6 +1415,71 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      {/* Mercado Pago Checkout Pro Return Status Modal */}
+      {mpReturnBanner && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-7 text-center space-y-4">
+            <button
+              type="button"
+              onClick={() => setMpReturnBanner(null)}
+              aria-label="Cerrar notificación de pago"
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div
+              className={`w-14 h-14 rounded-full mx-auto flex items-center justify-center ${
+                mpReturnBanner.status === 'approved'
+                  ? 'bg-emerald-100 text-emerald-600'
+                  : mpReturnBanner.status === 'pending'
+                    ? 'bg-amber-100 text-amber-600'
+                    : 'bg-red-100 text-red-600'
+              }`}
+            >
+              {mpReturnBanner.status === 'approved' ? (
+                <CheckCircle2 className="w-8 h-8" />
+              ) : mpReturnBanner.status === 'pending' ? (
+                <Clock className="w-8 h-8" />
+              ) : (
+                <XCircle className="w-8 h-8" />
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <h3 className="text-xl font-extrabold text-[#102540]">
+                {mpReturnBanner.status === 'approved'
+                  ? 'Pago aprobado en Mercado Pago'
+                  : mpReturnBanner.status === 'pending'
+                    ? 'Pago pendiente de acreditación'
+                    : 'Pago no completado'}
+              </h3>
+              {mpReturnBanner.orderId && (
+                <div className="inline-block px-3 py-1 rounded-full bg-slate-100 text-xs font-extrabold text-[#102540] tabular-nums">
+                  Pedido: {mpReturnBanner.orderId}
+                  {mpReturnBanner.paymentId ? ` · Pago #${mpReturnBanner.paymentId}` : ''}
+                </div>
+              )}
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+                {mpReturnBanner.message}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMpReturnBanner(null)}
+              className="w-full py-3 rounded-xl bg-[#102540] hover:bg-[#193860] text-white text-sm font-bold transition cursor-pointer"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Floating PWA Installation prompt on bottom-left for visitors */}
       {activeSection !== 'admin' && (
