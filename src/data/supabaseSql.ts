@@ -110,11 +110,14 @@ CREATE TABLE IF NOT EXISTS public.contact_leads (
   company TEXT,
   email TEXT NOT NULL,
   phone TEXT,
-  interest TEXT NOT NULL DEFAULT 'renta',
+  interest TEXT NOT NULL DEFAULT 'Cotización de renta',
   message TEXT,
   status TEXT NOT NULL DEFAULT 'nuevo',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+-- Migración segura para contact_leads (permite guardar cualquier motivo editable desde el CMS)
+ALTER TABLE public.contact_leads ALTER COLUMN interest SET DEFAULT 'Cotización de renta';
 
 -- ==============================================================================
 -- POLÍTICAS DE ACCESO (ROW LEVEL SECURITY - RLS)
@@ -238,7 +241,7 @@ VALUES (
         "badgeText": "Tecnología ECOSYS y TASKalfa",
         "imageUrl": "https://images.unsplash.com/photo-1542744094-3a31f272c490?auto=format&fit=crop&w=1920&q=80",
         "features": [
-          "Multifuncionales A3 (hasta 11\" x 17\") y A4 compactos",
+          "Multifuncionales A3 (hasta 11\\" x 17\\") y A4 compactos",
           "Renta 100% deducible de impuestos",
           "Mantenimiento y tóner original incluidos"
         ]
@@ -339,10 +342,10 @@ VALUES (
       ]
     },
     "coverage": {
-      "tag": "Cobertura",
-      "title": "Cobertura",
-      "text": "Atendemos en San Luis Potosí. ¿Tu empresa está en otra ciudad? Escríbenos y revisamos las opciones de servicio para tu zona.",
-      "ctaText": "Escríbenos y revisamos las opciones de servicio para tu zona"
+      "tag": "COBERTURA",
+      "title": "¿Tu empresa está fuera de San Luis Potosí?",
+      "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+      "ctaText": ""
     },
     "hardwareSection": {
       "tag": "Catálogo Oficial: Renta / Venta de Multifuncionales",
@@ -353,13 +356,13 @@ VALUES (
           "id": "a3",
           "name": "Multifuncionales A3",
           "subtitle": "Carta, Oficio, Doble Carta | B&N y Color",
-          "description": "Tecnología ECOSYS de larga duración y línea TASKalfa para bajo a alto volumen (hasta 11\" x 17\")."
+          "description": "Tecnología ECOSYS de larga duración y línea TASKalfa para bajo a alto volumen (hasta 11\\" x 17\\")."
         },
         {
           "id": "a4",
           "name": "Multifuncionales A4",
           "subtitle": "Carta y Oficio | B&N y Color",
-          "description": "Potencia y confiabilidad en formato compacto (hasta 8.5\" x 14\") para espacios reducidos."
+          "description": "Potencia y confiabilidad en formato compacto (hasta 8.5\\" x 14\\") para espacios reducidos."
         },
         {
           "id": "impresoras",
@@ -498,11 +501,11 @@ VALUES (
       "enabled": true
     },
     "contact": {
-      "tag": "Atención Personalizada Inmediata",
-      "title": "Contacto: ¿En qué podemos ayudarte?",
-      "subtitle": "Estamos listos para impulsar la productividad de su negocio con tecnología Kyocera y servicio LUMESA. Si necesita asesoría para elegir el equipo ideal, cotizar un servicio de renta o venta, o requiere soporte técnico especializado, póngase en contacto con nosotros.",
-      "cardTitle": "Centro de Atención a Clientes y Empresas",
-      "cardSubtitle": "Distribuidores autorizados de Kyocera Japón con soporte técnico garantizado en menos de 24 horas.",
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "cardTitle": "",
+      "cardSubtitle": "",
       "phone": "(444) 812-3000",
       "tollFree": "01 800 KYOCERA",
       "salesEmail": "ventas@lumesa.mx",
@@ -510,7 +513,24 @@ VALUES (
       "address": "Av. Venustiano Carranza #1450, Col. Tequisquiapan, San Luis Potosí, S.L.P. C.P. 78230",
       "schedule": "Lunes a Viernes de 09:00 a 18:00 hrs",
       "whatsapp": "524448123000",
-      "formButtonText": "Enviar Solicitud a un Asesor LUMESA"
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\\n\\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\\n\\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\\n\\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
     },
     "support": {
       "annualPolicyPrice": 14500,
@@ -520,6 +540,55 @@ VALUES (
   }'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- ==============================================================================
+-- ACTUALIZACIÓN SEGURA (IDEMPOTENTE) DE CONTACTO Y COBERTURA EN REGISTRO EXISTENTE
+-- Agrega/actualiza los campos editables de Contacto, Aviso de Privacidad y
+-- Cobertura en 'lumesa_main' SIN sobrescribir slides, cupones, pagos, footer
+-- ni el catálogo de productos.
+-- ==============================================================================
+UPDATE public.site_content
+SET
+  content = jsonb_set(
+    jsonb_set(
+      content,
+      '{coverage}',
+      '{
+        "tag": "COBERTURA",
+        "title": "¿Tu empresa está fuera de San Luis Potosí?",
+        "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+        "ctaText": ""
+      }'::jsonb,
+      true
+    ),
+    '{contact}',
+    COALESCE(content->'contact', '{}'::jsonb) || '{
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\\n\\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\\n\\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\\n\\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
+    }'::jsonb,
+    true
+  ),
+  updated_at = timezone('utc'::text, now())
+WHERE id = 'lumesa_main';
 
 -- ==============================================================================
 -- VERIFICACIÓN FINAL DE TABLAS CREADAS EN SUPABASE

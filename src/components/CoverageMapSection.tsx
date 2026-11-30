@@ -1,71 +1,88 @@
 import React from 'react';
-import { MapPin, MessageSquare, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { CoverageConfig } from '../types';
+import { DEFAULT_COVERAGE } from '../data/initialContent';
 
 interface CoverageMapSectionProps {
   content?: CoverageConfig;
   onContact?: () => void;
 }
 
-export const CoverageMapSection: React.FC<CoverageMapSectionProps> = ({ content, onContact }) => {
-  const tag = content?.tag || 'Cobertura';
-  const title = content?.title || 'Cobertura';
-  const text = content?.text || 'Atendemos en San Luis Potosí. ¿Tu empresa está en otra ciudad? Escríbenos y revisamos las opciones de servicio para tu zona.';
-  const ctaText = content?.ctaText || 'Escríbenos y revisamos tu zona';
+const LEGACY_COVERAGE_TEXT_PREFIX = 'Atendemos en San Luis Potosí.';
+
+export const CoverageMapSection: React.FC<CoverageMapSectionProps> = ({ content }) => {
+  const tag = (content?.tag ?? DEFAULT_COVERAGE.tag ?? 'COBERTURA').trim();
+  const rawTitle = (content?.title ?? '').trim();
+  const title =
+    rawTitle && rawTitle.toLowerCase() !== 'cobertura'
+      ? rawTitle
+      : DEFAULT_COVERAGE.title || '¿Tu empresa está fuera de San Luis Potosí?';
+
+  const rawText = (content?.text ?? '').trim();
+  const text =
+    rawText && !rawText.startsWith(LEGACY_COVERAGE_TEXT_PREFIX)
+      ? rawText
+      : DEFAULT_COVERAGE.text ||
+        'Escríbenos y con gusto revisamos las opciones de servicio para tu zona.';
 
   return (
-    <section className="py-12 sm:py-16 bg-slate-50 border-t border-slate-200/80 text-slate-800">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#182F4F] via-[#112239] to-[#0A1626] text-white p-8 sm:p-12 shadow-xl border border-[#394B61]/60">
-          
-          {/* Subtle background decoration */}
-          <div className="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-[#F27C36]/10 blur-3xl pointer-events-none" />
-          <div className="absolute -left-20 -top-20 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+    <section
+      aria-label="Cobertura de servicio LUMESA"
+      className="pt-4 pb-12 sm:pt-6 sm:pb-16 bg-white font-['Plus_Jakarta_Sans',sans-serif]"
+    >
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#09203E] via-[#0D2A4F] to-[#0B2344] px-6 py-7 sm:px-10 sm:py-10 shadow-[0_14px_34px_-12px_rgba(9,32,62,0.45)]">
+          {/* Franjas diagonales geométricas LUMESA en el costado derecho (fiel a referencia visual) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 900 220"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none select-none"
+          >
+            {/* Franja azul translúcida diagonal derecha */}
+            <polygon
+              points="710,220 845,0 900,0 900,220"
+              fill="#153A6A"
+              opacity="0.72"
+            />
+            {/* Sombra sutil diagonal intermedia */}
+            <polygon
+              points="745,220 875,20 900,20 900,220"
+              fill="#0E2C54"
+              opacity="0.6"
+            />
+            {/* Banda diagonal naranja LUMESA en esquina inferior derecha */}
+            <polygon
+              points="775,220 832,126 900,126 843,220"
+              fill="#F27C36"
+            />
+            {/* Remate oscuro triangular derecho */}
+            <polygon
+              points="843,220 900,126 900,220"
+              fill="#0A1F3D"
+            />
+          </svg>
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
-            
-            {/* Left: Text & Badges */}
-            <div className="max-w-2xl space-y-4">
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm border border-white/15 text-xs font-bold uppercase tracking-wider text-white">
-                <MapPin className="w-3.5 h-3.5 text-[#F27C36]" />
-                <span>{tag}</span>
-              </div>
-
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-tight">
-                {title}
-              </h2>
-
-              <p className="text-slate-200 text-base sm:text-lg leading-relaxed font-normal">
-                {text}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-300">
-                <span className="inline-flex items-center space-x-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Sede matriz en San Luis Potosí</span>
+          <div className="relative z-10 max-w-2xl space-y-2.5 sm:space-y-3 pr-10 sm:pr-28">
+            {tag && (
+              <div className="inline-flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-6 sm:w-7 h-[4px] rounded-xs bg-[#F27C36]"
+                />
+                <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-[0.14em] text-[#F27C36]">
+                  {tag}
                 </span>
-                <span className="inline-flex items-center space-x-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#F27C36] shrink-0" />
-                  <span>Atención y asesoría personalizada</span>
-                </span>
               </div>
-            </div>
+            )}
 
-            {/* Right: CTA Button */}
-            <div className="shrink-0 flex flex-col sm:flex-row md:flex-col gap-3">
-              <button
-                type="button"
-                onClick={onContact}
-                className="inline-flex items-center justify-center space-x-2.5 px-6 py-3.5 rounded-2xl bg-[#F27C36] hover:bg-[#d96726] text-white font-bold text-sm shadow-lg shadow-orange-950/30 transition-all transform active:scale-95 cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>{ctaText}</span>
-                <ArrowRight className="w-4 h-4 ml-0.5" />
-              </button>
-            </div>
+            <h2 className="text-xl sm:text-2xl md:text-[30px] font-extrabold text-white tracking-tight leading-snug text-balance">
+              {title}
+            </h2>
 
+            <p className="text-xs sm:text-sm md:text-[15.5px] text-slate-200/95 leading-relaxed font-normal max-w-xl">
+              {text}
+            </p>
           </div>
-
         </div>
       </div>
     </section>

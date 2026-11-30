@@ -325,6 +325,17 @@ export interface SiteContent {
     tag?: string;
     title?: string;
     subtitle?: string;
+    whatsappCtaText?: string;
+    whatsappMessage?: string;
+    emailSectionTitle?: string;
+    emailSectionSubtitle?: string;
+    contactReasons?: string[];
+    messageMaxLength?: number;
+    privacyNoticeTitle?: string;
+    privacyNoticeContent?: string;
+    successTitle?: string;
+    successMessage?: string;
+    errorMessage?: string;
     cardTitle?: string;
     cardSubtitle?: string;
     phone: string;

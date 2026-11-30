@@ -706,11 +706,17 @@ export default function App() {
   };
 
   // Contact leads handlers (persisted in state, localStorage, and Supabase contact_leads)
-  const handleContactLeadSubmitted = async (lead: ContactLead) => {
-    setContactLeads((prev) => [lead, ...prev]);
-    await saveContactLeadToSupabase(lead).catch((e) =>
-      console.warn('Supabase saveContactLead error:', e)
-    );
+  const handleContactLeadSubmitted = async (lead: ContactLead): Promise<boolean> => {
+    try {
+      const ok = await saveContactLeadToSupabase(lead);
+      if (ok) {
+        setContactLeads((prev) => [lead, ...prev]);
+      }
+      return ok;
+    } catch (e) {
+      console.warn('Supabase saveContactLead error:', e);
+      return false;
+    }
   };
 
   const handleUpdateLeadStatus = (leadId: string, status: ContactLeadStatus) => {

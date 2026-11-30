@@ -10,17 +10,13 @@ import {
   Info,
   Gauge,
   FileText,
-  SlidersHorizontal,
-  Download
+  SlidersHorizontal
 } from 'lucide-react';
 import { Product, StoreCategory } from '../types';
 import {
   allowsRent,
   allowsSale,
-  buildRentalWhatsAppUrl,
-  resolveProductDatasheetUrl,
-  buildDatasheetDownloadUrl,
-  getDatasheetDownloadFilename
+  buildRentalWhatsAppUrl
 } from '../utils/productHelpers';
 
 interface OnlineStoreSectionProps {
@@ -702,11 +698,6 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
                   const speedLabel = getSpeedDisplay(product);
                   const formatLabel = getPaperFormat(product) || '—';
                   const subtitle = getCardSubtitle(product);
-                  const resolvedDatasheetUrl = resolveProductDatasheetUrl(product);
-                  const datasheetDownloadHref = resolvedDatasheetUrl
-                    ? buildDatasheetDownloadUrl(resolvedDatasheetUrl, product)
-                    : undefined;
-                  const datasheetFilename = getDatasheetDownloadFilename(product);
 
                   return (
                     <article
@@ -781,8 +772,8 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
                           </div>
                         </div>
 
-                        {/* Ver especificaciones + Descargar ficha técnica PDF */}
-                        <div className="space-y-1 mb-3">
+                        {/* Ver especificaciones */}
+                        <div className="mb-3">
                           <button
                             type="button"
                             onClick={() => onOpenProductDetail(product)}
@@ -791,18 +782,6 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({
                             <Info className="w-3.5 h-3.5 shrink-0" />
                             <span>Ver especificaciones</span>
                           </button>
-
-                          {datasheetDownloadHref && (
-                            <a
-                              href={datasheetDownloadHref}
-                              download={datasheetFilename}
-                              rel="noopener noreferrer"
-                              className="w-full py-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#102540] hover:text-[#1D63D6] transition"
-                            >
-                              <Download className="w-3.5 h-3.5 shrink-0 text-[#1D63D6]" />
-                              <span>Descargar ficha técnica (PDF)</span>
-                            </a>
-                          )}
                         </div>
                       </div>
 

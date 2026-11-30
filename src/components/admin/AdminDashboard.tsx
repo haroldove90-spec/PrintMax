@@ -95,7 +95,15 @@ import {
   ContactLeadStatus
 } from '../../types';
 import { getProductListingType, getListingTypeLabel, formatWhatsAppPhone } from '../../utils/productHelpers';
-import { DEFAULT_VISIBILITY, INITIAL_SITE_CONTENT, DEFAULT_FOOTER_CONFIG, DEFAULT_COVERAGE, normalizeHeroSlides } from '../../data/initialContent';
+import {
+  DEFAULT_VISIBILITY,
+  INITIAL_SITE_CONTENT,
+  DEFAULT_FOOTER_CONFIG,
+  DEFAULT_COVERAGE,
+  DEFAULT_CONTACT_REASONS,
+  DEFAULT_PRIVACY_NOTICE,
+  normalizeHeroSlides
+} from '../../data/initialContent';
 import { FormattedText } from '../FormattedText';
 
 interface AdminDashboardProps {
@@ -4196,17 +4204,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* ========================================================= */}
-            {/* SECCIÓN CMS: COBERTURA (SAN LUIS POTOSÍ Y OTRAS CIUDADES) */}
+            {/* SECCIÓN CMS: COBERTURA (BANNER HORIZONTAL MINIMALISTA) */}
             {/* ========================================================= */}
             <div className="p-6 rounded-3xl bg-[#182F4F] border border-[#394B61] shadow-xl space-y-6 text-white">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#394B61] pb-3 gap-3">
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center space-x-2">
                     <MapPin className="w-5 h-5 text-[#F27C36]" />
-                    <span>Editor de Sección: Cobertura (SLP y Atención Foránea)</span>
+                    <span>Editor de Sección: Cobertura (Banner Horizontal Minimalista)</span>
                   </h3>
                   <p className="text-xs text-slate-300 mt-1">
-                    Reemplazo del bloque de infraestructura y logística por un bloque corto y conciso.
+                    Edita la etiqueta superior, el encabezado y el texto del banner azul marino de cobertura.
                   </p>
                 </div>
                 <button
@@ -4214,12 +4222,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onClick={() => {
                     setEditableContent({
                       ...editableContent,
-                      coverage: {
-                        tag: 'Cobertura',
-                        title: 'Cobertura',
-                        text: 'Atendemos en San Luis Potosí. ¿Tu empresa está en otra ciudad? Escríbenos y revisamos las opciones de servicio para tu zona.',
-                        ctaText: 'Escríbenos y revisamos tu zona'
-                      }
+                      coverage: { ...DEFAULT_COVERAGE }
                     });
                   }}
                   className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#000000]/60 border border-[#394B61] text-xs font-semibold text-slate-300 hover:text-white hover:border-[#F27C36] transition cursor-pointer self-start sm:self-auto"
@@ -4233,11 +4236,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Tag / Etiqueta Superior
+                    Etiqueta Superior (Kicker)
                   </label>
                   <input
                     type="text"
-                    value={editableContent.coverage?.tag ?? DEFAULT_COVERAGE.tag ?? 'Cobertura'}
+                    value={editableContent.coverage?.tag ?? DEFAULT_COVERAGE.tag ?? 'COBERTURA'}
                     onChange={(e) => {
                       const cur = editableContent.coverage || DEFAULT_COVERAGE;
                       setEditableContent({
@@ -4245,18 +4248,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         coverage: { ...cur, tag: e.target.value }
                       });
                     }}
-                    placeholder="Cobertura"
+                    placeholder="COBERTURA"
                     className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Título Principal
+                    Encabezado Principal
                   </label>
                   <input
                     type="text"
-                    value={editableContent.coverage?.title ?? DEFAULT_COVERAGE.title ?? 'Cobertura'}
+                    value={editableContent.coverage?.title ?? DEFAULT_COVERAGE.title ?? ''}
                     onChange={(e) => {
                       const cur = editableContent.coverage || DEFAULT_COVERAGE;
                       setEditableContent({
@@ -4264,7 +4267,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         coverage: { ...cur, title: e.target.value }
                       });
                     }}
-                    placeholder="Cobertura"
+                    placeholder="¿Tu empresa está fuera de San Luis Potosí?"
                     className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
                   />
                 </div>
@@ -4274,7 +4277,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     Texto Descriptivo de Cobertura
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={editableContent.coverage?.text ?? DEFAULT_COVERAGE.text}
                     onChange={(e) => {
                       const cur = editableContent.coverage || DEFAULT_COVERAGE;
@@ -4283,31 +4286,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         coverage: { ...cur, text: e.target.value }
                       });
                     }}
-                    placeholder="Atendemos en San Luis Potosí. ¿Tu empresa está en otra ciudad? Escríbenos y revisamos las opciones de servicio para tu zona."
+                    placeholder="Escríbenos y con gusto revisamos las opciones de servicio para tu zona."
                     className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
-                    Este texto se muestra en las secciones «Sobre Nosotros» y «Contacto».
+                    Este banner horizontal se muestra en las secciones «Nosotros» y «Contacto».
                   </p>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Texto del Botón de Contacto (CTA)
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.coverage?.ctaText ?? DEFAULT_COVERAGE.ctaText ?? 'Escríbenos y revisamos tu zona'}
-                    onChange={(e) => {
-                      const cur = editableContent.coverage || DEFAULT_COVERAGE;
-                      setEditableContent({
-                        ...editableContent,
-                        coverage: { ...cur, ctaText: e.target.value }
-                      });
-                    }}
-                    placeholder="Escríbenos y revisamos tu zona"
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
                 </div>
               </div>
 
@@ -4315,27 +4299,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-2">
                 <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center space-x-2">
                   <Eye className="w-4 h-4 text-[#F27C36]" />
-                  <span>Vista Previa del Bloque de Cobertura en la Web</span>
+                  <span>Vista Previa del Banner de Cobertura</span>
                 </span>
-                
-                <div className="p-5 rounded-2xl bg-gradient-to-br from-[#182F4F] to-[#0A1626] border border-[#394B61]/80 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-2">
-                    <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase text-white">
-                      <MapPin className="w-3 h-3 text-[#F27C36]" />
-                      <span>{editableContent.coverage?.tag || DEFAULT_COVERAGE.tag}</span>
-                    </span>
-                    <h4 className="text-lg font-bold text-white">
-                      {editableContent.coverage?.title || DEFAULT_COVERAGE.title}
+
+                <div className="relative overflow-hidden p-5 sm:p-6 rounded-2xl bg-[#0F2744] border border-[#394B61]/80 text-white">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 260 150"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none select-none absolute bottom-0 right-0 h-[105%] w-[160px] sm:w-[210px]"
+                  >
+                    <path d="M90 150C125 90 185 35 260 12V150H90Z" fill="#F27C36" />
+                  </svg>
+                  <div className="relative z-10 max-w-xl space-y-2">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="h-[2px] w-4 rounded-full bg-[#F27C36]" />
+                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F27C36]">
+                        {editableContent.coverage?.tag || DEFAULT_COVERAGE.tag}
+                      </span>
+                    </div>
+                    <h4 className="text-base sm:text-lg font-extrabold text-white leading-snug">
+                      {editableContent.coverage?.title && editableContent.coverage.title !== 'Cobertura'
+                        ? editableContent.coverage.title
+                        : DEFAULT_COVERAGE.title}
                     </h4>
-                    <p className="text-xs sm:text-sm text-slate-200 max-w-xl leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                       {editableContent.coverage?.text || DEFAULT_COVERAGE.text}
                     </p>
-                  </div>
-                  <div className="shrink-0">
-                    <div className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#F27C36] text-white text-xs font-bold">
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{editableContent.coverage?.ctaText || DEFAULT_COVERAGE.ctaText}</span>
-                    </div>
                   </div>
                 </div>
               </div>
@@ -4721,226 +4712,434 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* ========================================================= */}
-            {/* SECCIÓN CMS: CONTACTO EXTENDIDO & SEDE SAN LUIS POTOSÍ */}
+            {/* SECCIÓN CMS: CONTACTO, WHATSAPP, FORMULARIO Y AVISO PRIVACIDAD */}
             {/* ========================================================= */}
             <div className="p-6 rounded-3xl bg-[#182F4F] border border-[#394B61] shadow-xl space-y-6 text-white">
-              <div className="border-b border-[#394B61] pb-3">
-                <h3 className="text-base font-bold text-white flex items-center space-x-2">
-                  <Phone className="w-5 h-5 text-[#F27C36]" />
-                  <span>Editor de Sección: Contacto, Tarjeta Corporativa & Formulario</span>
-                </h3>
-                <p className="text-xs text-slate-300 mt-1">
-                  Configure los encabezados, la tarjeta informativa de LUMESA México, el botón del formulario de cotización y los canales de atención directa.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#394B61] pb-3 gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center space-x-2">
+                    <Phone className="w-5 h-5 text-[#F27C36]" />
+                    <span>Editor de Sección: Contacto, Formulario & Aviso de Privacidad</span>
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Personaliza todos los textos visibles de la sección Contacto: encabezado, botón de WhatsApp, motivos de contacto, mensajes del sistema y Aviso de Privacidad.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditableContent({
+                      ...editableContent,
+                      contact: {
+                        ...INITIAL_SITE_CONTENT.contact,
+                        phone: editableContent.contact.phone || INITIAL_SITE_CONTENT.contact.phone,
+                        whatsapp: editableContent.contact.whatsapp || INITIAL_SITE_CONTENT.contact.whatsapp,
+                        salesEmail: editableContent.contact.salesEmail || INITIAL_SITE_CONTENT.contact.salesEmail,
+                        supportEmail: editableContent.contact.supportEmail || INITIAL_SITE_CONTENT.contact.supportEmail,
+                        address: editableContent.contact.address || INITIAL_SITE_CONTENT.contact.address
+                      }
+                    });
+                  }}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#000000]/60 border border-[#394B61] text-xs font-semibold text-slate-300 hover:text-white hover:border-[#F27C36] transition cursor-pointer self-start sm:self-auto"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#F27C36]" />
+                  <span>Restablecer textos sugeridos</span>
+                </button>
               </div>
 
-              {/* Cabecera de Contacto */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
-                <div>
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Tag / Etiqueta Superior
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.tag || INITIAL_SITE_CONTENT.contact.tag || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, tag: e.target.value }
-                    })}
-                    placeholder="Atención Personalizada Inmediata"
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
-                </div>
+              {/* 1. Encabezado Principal de Contacto */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
+                <h4 className="text-xs font-bold text-[#F27C36] uppercase tracking-wider">
+                  1. Encabezado Principal
+                </h4>
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Título Principal de Contacto
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        editableContent.contact.title &&
+                        editableContent.contact.title !== 'Contacto: ¿En qué podemos ayudarte?'
+                          ? editableContent.contact.title
+                          : INITIAL_SITE_CONTENT.contact.title || ''
+                      }
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, title: e.target.value }
+                      })}
+                      placeholder="¿En qué podemos ayudarte?"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Título Principal de Contacto
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.title || INITIAL_SITE_CONTENT.contact.title || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, title: e.target.value }
-                    })}
-                    placeholder="Contacto: ¿En qué podemos ayudarte?"
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Subtítulo de la Sección de Contacto
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={editableContent.contact.subtitle || INITIAL_SITE_CONTENT.contact.subtitle || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, subtitle: e.target.value }
-                    })}
-                    placeholder="Estamos listos para impulsar la productividad de su negocio con tecnología Kyocera..."
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
-                </div>
-              </div>
-
-              {/* Tarjeta de Sede LUMESA México y Botón del Formulario */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
-                <div>
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Título Tarjeta LUMESA México (Izquierda)
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.cardTitle || INITIAL_SITE_CONTENT.contact.cardTitle || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, cardTitle: e.target.value }
-                    })}
-                    placeholder="Centro de Atención a Clientes y Empresas"
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Texto del Botón Enviar Formulario
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.formButtonText || INITIAL_SITE_CONTENT.contact.formButtonText || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, formButtonText: e.target.value }
-                    })}
-                    placeholder="Enviar Solicitud a un Asesor LUMESA"
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                    Subtítulo Tarjeta LUMESA México
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={editableContent.contact.cardSubtitle || INITIAL_SITE_CONTENT.contact.cardSubtitle || ''}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, cardSubtitle: e.target.value }
-                    })}
-                    placeholder="Distribuidores autorizados de Kyocera Japón con soporte técnico garantizado..."
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Subtítulo de Contacto
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editableContent.contact.subtitle ?? INITIAL_SITE_CONTENT.contact.subtitle ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, subtitle: e.target.value }
+                      })}
+                      placeholder="Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Canales de Contacto Directo */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Teléfono Local Taller (SLP)
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.phone}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, phone: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
-                </div>
+              {/* 2. Botón Principal de WhatsApp */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
+                <h4 className="text-xs font-bold text-[#25D366] uppercase tracking-wider">
+                  2. Botón Principal de WhatsApp
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      WhatsApp Oficial (sin signos, con código 52)
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.whatsapp}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, whatsapp: e.target.value }
+                      })}
+                      placeholder="524448123000"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] font-mono focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    WhatsApp Oficial (sin signos, con código 52)
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.whatsapp}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, whatsapp: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] font-mono"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Texto del Botón WhatsApp
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.whatsappCtaText ?? INITIAL_SITE_CONTENT.contact.whatsappCtaText ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, whatsappCtaText: e.target.value }
+                      })}
+                      placeholder="Contacta a un asesor vía WhatsApp"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Línea Gratuita 01 800
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.tollFree || '01 800 KYOCERA'}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, tollFree: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Mensaje Prellenado al Abrir WhatsApp
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.whatsappMessage ?? INITIAL_SITE_CONTENT.contact.whatsappMessage ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, whatsappMessage: e.target.value }
+                      })}
+                      placeholder="Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Horario de Atención
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.schedule || 'Lunes a Viernes de 09:00 a 18:00 hrs'}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, schedule: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
+              {/* 3. Formulario de Correo Electrónico y Motivos de Contacto */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
+                <h4 className="text-xs font-bold text-[#F27C36] uppercase tracking-wider">
+                  3. Formulario de Correo Electrónico
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Título del Bloque de Formulario
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.emailSectionTitle ?? INITIAL_SITE_CONTENT.contact.emailSectionTitle ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, emailSectionTitle: e.target.value }
+                      })}
+                      placeholder="Envíanos un correo electrónico"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Subtítulo del Formulario
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.emailSectionSubtitle ?? INITIAL_SITE_CONTENT.contact.emailSectionSubtitle ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, emailSectionSubtitle: e.target.value }
+                      })}
+                      placeholder="Completa el siguiente formulario y envíanos tu solicitud."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Texto del Botón Enviar Solicitud
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        editableContent.contact.formButtonText &&
+                        editableContent.contact.formButtonText !== 'Enviar Solicitud a un Asesor LUMESA'
+                          ? editableContent.contact.formButtonText
+                          : INITIAL_SITE_CONTENT.contact.formButtonText || ''
+                      }
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, formButtonText: e.target.value }
+                      })}
+                      placeholder="Enviar solicitud"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Máximo de Caracteres del Mensaje
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      max={2000}
+                      step={50}
+                      value={editableContent.contact.messageMaxLength ?? 300}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        setEditableContent({
+                          ...editableContent,
+                          contact: {
+                            ...editableContent.contact,
+                            messageMaxLength: Number.isFinite(parsed) && parsed >= 50 ? parsed : 300
+                          }
+                        });
+                      }}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Opciones del Selector «Motivo de contacto» (una opción por línea)
+                    </label>
+                    <textarea
+                      rows={5}
+                      value={(editableContent.contact.contactReasons && editableContent.contact.contactReasons.length > 0
+                        ? editableContent.contact.contactReasons
+                        : DEFAULT_CONTACT_REASONS
+                      ).join('\n')}
+                      onChange={(e) => {
+                        const lines = e.target.value.split('\n');
+                        setEditableContent({
+                          ...editableContent,
+                          contact: {
+                            ...editableContent.contact,
+                            contactReasons: lines
+                          }
+                        });
+                      }}
+                      placeholder={DEFAULT_CONTACT_REASONS.join('\n')}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Cada línea aparece como una opción desplegable en el campo «Motivo de contacto *».
+                    </p>
+                  </div>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Correo de Ventas
-                  </label>
-                  <input
-                    type="email"
-                    value={editableContent.contact.salesEmail}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, salesEmail: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
+              {/* 4. Mensajes del Sistema (Éxito y Error Técnico) */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
+                <h4 className="text-xs font-bold text-[#F27C36] uppercase tracking-wider">
+                  4. Mensajes del Sistema (Confirmación y Error Técnico)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Título del Popup de Envío Exitoso
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.successTitle ?? INITIAL_SITE_CONTENT.contact.successTitle ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, successTitle: e.target.value }
+                      })}
+                      placeholder="¡Solicitud enviada!"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Mensaje de Error Técnico
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.errorMessage ?? INITIAL_SITE_CONTENT.contact.errorMessage ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, errorMessage: e.target.value }
+                      })}
+                      placeholder="No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Texto del Popup de Envío Exitoso
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editableContent.contact.successMessage ?? INITIAL_SITE_CONTENT.contact.successMessage ?? ''}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, successMessage: e.target.value }
+                      })}
+                      placeholder="Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Correo de Soporte Técnico
-                  </label>
-                  <input
-                    type="email"
-                    value={editableContent.contact.supportEmail}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, supportEmail: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
+              {/* 5. Aviso de Privacidad (Ventana Emergente) */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61]">
+                <h4 className="text-xs font-bold text-[#F27C36] uppercase tracking-wider">
+                  5. Ventana Emergente: Aviso de Privacidad
+                </h4>
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Título de la Ventana Emergente
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.privacyNoticeTitle ?? INITIAL_SITE_CONTENT.contact.privacyNoticeTitle ?? 'Aviso de Privacidad'}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, privacyNoticeTitle: e.target.value }
+                      })}
+                      placeholder="Aviso de Privacidad"
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                      Contenido Completo del Aviso de Privacidad
+                    </label>
+                    <textarea
+                      rows={6}
+                      value={editableContent.contact.privacyNoticeContent ?? DEFAULT_PRIVACY_NOTICE}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, privacyNoticeContent: e.target.value }
+                      })}
+                      placeholder="Pega aquí el texto definitivo del Aviso de Privacidad..."
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Actualmente cuenta con un texto provisional. Puedes reemplazarlo aquí con el texto legal definitivo cuando esté listo; separa párrafos con un renglón en blanco.
+                    </p>
+                  </div>
                 </div>
+              </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Dirección Física Sede Central
-                  </label>
-                  <input
-                    type="text"
-                    value={editableContent.contact.address}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      contact: { ...editableContent.contact, address: e.target.value }
-                    })}
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
-                  />
+              {/* 6. Datos Corporativos Complementarios */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#000000]/40 border border-[#394B61]/80">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+                  6. Datos Corporativos Complementarios (Referencia Interna / Enlaces)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Teléfono Local (SLP)
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.phone}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, phone: e.target.value }
+                      })}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Horario de Atención
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.schedule || 'Lunes a Viernes de 09:00 a 18:00 hrs'}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, schedule: e.target.value }
+                      })}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Correo de Ventas
+                    </label>
+                    <input
+                      type="email"
+                      value={editableContent.contact.salesEmail}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, salesEmail: e.target.value }
+                      })}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Correo de Soporte Técnico
+                    </label>
+                    <input
+                      type="email"
+                      value={editableContent.contact.supportEmail}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, supportEmail: e.target.value }
+                      })}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Dirección Física Sede Central
+                    </label>
+                    <input
+                      type="text"
+                      value={editableContent.contact.address}
+                      onChange={(e) => setEditableContent({
+                        ...editableContent,
+                        contact: { ...editableContent.contact, address: e.target.value }
+                      })}
+                      className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61]"
+                    />
+                  </div>
                 </div>
               </div>
 

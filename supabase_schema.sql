@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   short_description TEXT,
   description TEXT,
   image TEXT NOT NULL DEFAULT '',
+  gallery JSONB DEFAULT '[]'::jsonb,
   specs JSONB DEFAULT '{}'::jsonb,
   features JSONB DEFAULT '[]'::jsonb,
   active BOOLEAN DEFAULT true,
@@ -43,6 +44,7 @@ ALTER TABLE public.products ADD COLUMN IF NOT EXISTS active BOOLEAN DEFAULT true
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS stock_quantity INTEGER DEFAULT 5;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS min_stock_alert INTEGER DEFAULT 2;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS datasheet_url TEXT;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS gallery JSONB DEFAULT '[]'::jsonb;
 
 -- Limpieza de productos de muestra antiguos (no afecta productos reales importados)
 DELETE FROM public.products WHERE id IN (
@@ -91,6 +93,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Migraciones seguras para orders
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cfdi_use TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS tax_regime TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS discount_coupon TEXT;
@@ -100,6 +103,22 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_pdf_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS invoice_xml_url TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS internal_notes TEXT;
 
+-- 4. TABLA: contact_leads (Solicitudes del formulario de Contacto y cotizaciones)
+CREATE TABLE IF NOT EXISTS public.contact_leads (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  company TEXT,
+  email TEXT NOT NULL,
+  phone TEXT,
+  interest TEXT NOT NULL DEFAULT 'Cotización de renta',
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'nuevo',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Migración segura para contact_leads (permite guardar cualquier motivo editable desde el CMS)
+ALTER TABLE public.contact_leads ALTER COLUMN interest SET DEFAULT 'Cotización de renta';
+
 -- ==============================================================================
 -- POLÍTICAS DE ACCESO (ROW LEVEL SECURITY - RLS)
 -- Permitir lectura y escritura con la clave pública de Supabase
@@ -108,6 +127,7 @@ ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS internal_notes TEXT;
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_leads ENABLE ROW LEVEL SECURITY;
 
 -- Políticas para site_content
 DROP POLICY IF EXISTS "Permitir lectura publica de contenidos" ON public.site_content;
@@ -136,6 +156,15 @@ DROP POLICY IF EXISTS "Permitir creacion y actualizacion de pedidos" ON public.o
 CREATE POLICY "Permitir creacion y actualizacion de pedidos" 
   ON public.orders FOR ALL USING (true) WITH CHECK (true);
 
+-- Políticas para contact_leads
+DROP POLICY IF EXISTS "Permitir lectura de solicitudes de contacto" ON public.contact_leads;
+CREATE POLICY "Permitir lectura de solicitudes de contacto"
+  ON public.contact_leads FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Permitir creacion y gestion de solicitudes de contacto" ON public.contact_leads;
+CREATE POLICY "Permitir creacion y gestion de solicitudes de contacto"
+  ON public.contact_leads FOR ALL USING (true) WITH CHECK (true);
+
 -- ==============================================================================
 -- 4. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
 -- ==============================================================================
@@ -156,6 +185,25 @@ CREATE POLICY "Subida y gestion de imagenes de productos"
   WITH CHECK (bucket_id = 'product-images');
 
 -- ==============================================================================
+-- 5. STORAGE BUCKET: fichas tecnicas (Fichas técnicas oficiales en PDF)
+-- ==============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('fichas tecnicas', 'fichas tecnicas', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Lectura publica de fichas tecnicas" ON storage.objects;
+CREATE POLICY "Lectura publica de fichas tecnicas"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'fichas tecnicas');
+
+DROP POLICY IF EXISTS "Subida y gestion de fichas tecnicas" ON storage.objects;
+CREATE POLICY "Subida y gestion de fichas tecnicas"
+  ON storage.objects FOR ALL
+  USING (bucket_id = 'fichas tecnicas')
+  WITH CHECK (bucket_id = 'fichas tecnicas');
+
+-- ==============================================================================
 -- DATOS INICIALES: SEED DE CONTENIDO WEB OFICIAL LUMESA (SIN PRODUCTOS DE MUESTRA)
 -- ==============================================================================
 
@@ -168,7 +216,7 @@ VALUES (
         "id": 1,
         "tag": "Presentación / Marca y Experiencia",
         "title": "Innovación y Tecnología Kyocera en México",
-        "subtitle": "Más de 30 años respaldando el éxito y la productividad de tu empresa con soluciones documentales de vanguardia.",
+        "subtitle": "Respaldando el éxito y la productividad de tu empresa con soluciones documentales de vanguardia.",
         "ctaPrimaryText": "Explorar Soluciones",
         "ctaPrimaryAction": "hardware",
         "ctaSecondaryText": "Ir a Tienda en Línea",
@@ -222,70 +270,82 @@ VALUES (
       "showQuickPortals": true,
       "showQueHacemos": true,
       "showSobreNosotros": true,
-      "showAboutStats": true,
+      "showAboutStats": false,
       "showSlideImages": true,
       "showCoverageMap": true,
-      "showSoftwareHighlights": true
+      "showSoftwareHighlights": false,
+      "showSoftwareSection": false
     },
     "trustMetrics": [
       {
-        "value": "+30",
-        "label": "Años de Experiencia",
-        "description": "Liderando soluciones de impresión y gestión documental en México"
+        "value": "",
+        "label": "Renta a tu medida",
+        "description": "pago mensual según cuánto imprimes"
       },
       {
-        "value": "+2,000",
-        "label": "Clientes Satisfechos",
-        "description": "Empresas, corporativos, escuelas y despachos a nivel nacional"
+        "value": "",
+        "label": "Venta de equipos",
+        "description": "multifuncionales e impresoras para cada tamaño de oficina"
       },
       {
-        "value": "< 24h",
-        "label": "Respuesta Técnica",
-        "description": "Garantía de asistencia técnica y soporte en sitio"
+        "value": "",
+        "label": "Servicio técnico",
+        "description": "mantenimiento y soporte para tu equipo"
       },
       {
-        "value": "100%",
-        "label": "Original Kyocera",
-        "description": "Tóner, consumibles y refacciones genuinas de importación directa"
+        "value": "",
+        "label": "Asesoría personalizada",
+        "description": "te ayudamos a elegir entre blanco y negro, color, carta o doble carta"
       }
     ],
     "about": {
-      "headline": "Tres Décadas de Liderazgo en Gestión Documental",
-      "subheadline": "Con base central en San Luis Potosí y cobertura a nivel nacional, respaldamos a más de 2,000 empresas con tecnología de impresión y soporte técnico especializado.",
+      "badgeText": "Distribuidor Kiosera",
+      "headline": "Una empresa potosina de soluciones de impresión",
+      "subheadline": "Respaldando el éxito y la productividad de tu empresa con soluciones documentales.",
       "queHacemosTitle": "Qué Hacemos",
-      "queHacemosText": "Ofrecemos soluciones integrales que permiten trabajar con calidad, eficiencia y productividad en los procesos de gestión documental de su empresa. En LUMESA nos ocupamos por brindarle el mejor servicio para optimizar el funcionamiento de sus equipos de marca Kyocera, ofreciendo servicios de venta, renta de impresoras y soporte técnico como una solución confiable cuando requiere productos tecnológicos.\n\nNuestro personal cuenta con amplia experiencia para dar una asistencia puntual a los equipos. Disponemos de refacciones y consumibles para garantizar la operatividad de sus dispositivos.",
+      "queHacemosText": "En LUMESA rentamos y vendemos multifuncionales e impresoras láser de marca Kyocera. Te ayudamos a elegir el equipo según tu volumen de impresión, si necesitas color o doble carta, y te enviamos una cotización sin compromiso.",
       "queHacemosBullets": [
-        "Ingenieros certificados directamente por Kyocera y un amplio stock de refacciones y consumibles originales.",
-        "Garantía de respuesta y asistencia técnica en menos de 24 horas a partir de su llamada."
+        "Renta de equipos: Equipo instalado en tu oficina con un pago mensual. Cotizamos según tu volumen de impresión.",
+        "Venta de equipos: Multifuncionales e impresoras láser en blanco y negro y a color, tamaño carta, oficio y doble carta.",
+        "Servicio técnico: Mantenimiento y soporte para los equipos que rentas o compras con nosotros."
       ],
       "queHacemosChips": [
-        "Renta Dedicada",
-        "Venta de Hardware A3 / A4",
-        "Tóner Original Certificado",
-        "Pólizas Preventivas"
+        "Renta de Equipos",
+        "Venta de Equipos",
+        "Servicio Técnico Kyocera",
+        "Asesoría a tu Medida"
       ],
-      "sobreNosotrosTitle": "Sobre Nosotros",
-      "sobreNosotrosText1": "Creemos firmemente que el motor de nuestro crecimiento como empresa y como personas es la absoluta satisfacción de cada cliente. Somos un centro de distribución oficial de Kyocera en México con sede en San Luis Potosí y más de dos décadas de trayectoria en el mercado.",
-      "sobreNosotrosText2": "Como representantes líderes en el sector de la impresión digital, respaldamos a una cartera de más de 2,000 clientes a nivel nacional con servicios de renta, venta y soporte técnico especializado. Desde una impresora esencial hasta robustas soluciones de software para el control y gestión del trabajo, le ofrecemos asesoramiento profesional, trato totalmente personalizado y un equipo en constante capacitación.",
-      "clientsCount": "+2,000",
-      "experienceYears": "+30",
+      "sobreNosotrosTitle": "Sobre nosotros",
+      "sobreNosotrosText1": "LUMESA nace en San Luis Potosí con una idea sencilla: que cualquier negocio pueda tener equipos de impresión de calidad profesional sin complicaciones. Trabajamos con atención directa y trato personal, desde que eliges tu equipo hasta que lo tienes funcionando en tu oficina.",
+      "sobreNosotrosText2": "",
+      "clientsCount": "",
+      "experienceYears": "",
       "pillars": [
         {
+          "id": "atencion-directa",
           "icon": "award",
-          "title": "Certificación Directa Japón",
-          "description": "Garantía oficial LUMESA y soporte avalado por la fábrica con personal en constante actualización."
+          "title": "Atención directa",
+          "description": "Hablas con nosotros, no con un conmutador."
         },
         {
+          "id": "equipos-confiables",
           "icon": "cpu",
-          "title": "Componentes Cerámicos ECOSYS",
-          "description": "Cilindros de silicio amorfo de larga duración que reducen costos drásticamente."
+          "title": "Equipos confiables",
+          "description": "Multifuncionales e impresoras láser diseñados para trabajo de oficina diario."
         },
         {
+          "id": "cotizacion-medida",
           "icon": "map-pin",
-          "title": "Hub San Luis Potosí",
-          "description": "Envío exprés y distribución ágil de consumibles y piezas a todo el país."
+          "title": "Cotización a tu medida",
+          "description": "Te proponemos el equipo que de verdad necesitas, ni más ni menos."
         }
       ]
+    },
+    "coverage": {
+      "tag": "COBERTURA",
+      "title": "¿Tu empresa está fuera de San Luis Potosí?",
+      "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+      "ctaText": ""
     },
     "hardwareSection": {
       "tag": "Catálogo Oficial: Renta / Venta de Multifuncionales",
@@ -390,18 +450,62 @@ VALUES (
         }
       ]
     },
+    "footer": {
+      "showBanner": true,
+      "showBrandColumn": true,
+      "showSectionsColumn": false,
+      "showEquiposColumn": true,
+      "showEmpresaColumn": true,
+      "showCopyrightBar": true,
+      "bannerTitle": "¿Necesitas un equipo de impresión para tu empresa? Solicita tu cotización.",
+      "bannerSubtitle": "Te asesoramos para elegir el equipo ideal y te enviamos una cotización a la medida.",
+      "bannerPhone": "(444) 812-3000",
+      "bannerWhatsAppText": "Solicitar Cotización por WhatsApp",
+      "bannerWhatsAppUrl": "https://wa.me/524448123000?text=Hola,%20me%20comunico%20desde%20la%20p%C3%A1gina%20de%20LUMESA%20para%20solicitar%20una%20cotizaci%C3%B3n.",
+      "description": "LUMESA · Renta y venta de equipos de impresión en San Luis Potosí.",
+      "address": "San Luis Potosí, S.L.P., México",
+      "schedule": "Lunes a viernes de 9:00 a 18:00 h",
+      "email": "contacto@lumesa.com.mx",
+      "sectionsTitle": "Secciones",
+      "sectionsLinks": [
+        { "id": "sec-1", "label": "Inicio", "target": "inicio" },
+        { "id": "sec-2", "label": "Nosotros", "target": "nosotros" },
+        { "id": "sec-3", "label": "Renta / Venta", "target": "renta_venta" },
+        { "id": "sec-4", "label": "Tienda en Línea", "target": "tienda" },
+        { "id": "sec-5", "label": "Contacto", "target": "contacto" }
+      ],
+      "equiposTitle": "Equipos & Servicios",
+      "equiposLinks": [
+        { "id": "eq-1", "label": "Multifuncionales A3 Color", "target": "renta_venta" },
+        { "id": "eq-2", "label": "Multifuncionales A4 Compactos", "target": "renta_venta" },
+        { "id": "eq-3", "label": "Impresoras Láser", "target": "renta_venta" },
+        { "id": "eq-4", "label": "Tóner y Consumibles", "target": "tienda" },
+        { "id": "eq-5", "label": "Planes de Renta a tu Medida", "target": "renta_venta" },
+        { "id": "eq-6", "label": "Servicio Técnico y Soporte", "target": "contacto" }
+      ],
+      "empresaTitle": "Empresa y Atención",
+      "empresaLinks": [
+        { "id": "em-1", "label": "Sobre Nosotros", "target": "nosotros" },
+        { "id": "em-2", "label": "Cobertura en San Luis Potosí", "target": "nosotros" },
+        { "id": "em-3", "label": "Contacto Directo", "target": "contacto" },
+        { "id": "em-4", "label": "Tienda en Línea", "target": "tienda" },
+        { "id": "em-5", "label": "Aviso de privacidad", "target": "contacto" },
+        { "id": "em-6", "label": "Acceso Admin Autoadministrable →", "target": "admin" }
+      ],
+      "copyrightText": "© 2026 LUMESA. Todos los derechos reservados. Kyocera, ECOSYS y TASKalfa son marcas registradas de sus respectivos titulares."
+    },
     "whatsappButton": {
       "label": "WhatsApp Asesor LUMESA",
       "phone": "524448123000",
-      "defaultMessage": "Hola LUMESA, me comunico desde la página web para solicitar cotización y asesoría.",
+      "defaultMessage": "Hola, me comunico desde la página de LUMESA para solicitar una cotización.",
       "enabled": true
     },
     "contact": {
-      "tag": "Atención Personalizada Inmediata",
-      "title": "Contacto: ¿En qué podemos ayudarte?",
-      "subtitle": "Estamos listos para impulsar la productividad de su negocio con tecnología Kyocera y servicio LUMESA. Si necesita asesoría para elegir el equipo ideal, cotizar un servicio de renta o venta, o requiere soporte técnico especializado, póngase en contacto con nosotros.",
-      "cardTitle": "Centro de Atención a Clientes y Empresas",
-      "cardSubtitle": "Distribuidores autorizados de Kyocera Japón con soporte técnico garantizado en menos de 24 horas.",
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "cardTitle": "",
+      "cardSubtitle": "",
       "phone": "(444) 812-3000",
       "tollFree": "01 800 KYOCERA",
       "salesEmail": "ventas@lumesa.mx",
@@ -409,7 +513,24 @@ VALUES (
       "address": "Av. Venustiano Carranza #1450, Col. Tequisquiapan, San Luis Potosí, S.L.P. C.P. 78230",
       "schedule": "Lunes a Viernes de 09:00 a 18:00 hrs",
       "whatsapp": "524448123000",
-      "formButtonText": "Enviar Solicitud a un Asesor LUMESA"
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\n\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\n\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\n\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
     },
     "support": {
       "annualPolicyPrice": 14500,
@@ -418,5 +539,64 @@ VALUES (
     }
   }'::jsonb
 )
-ON CONFLICT (id) DO UPDATE 
-SET content = EXCLUDED.content, updated_at = timezone('utc'::text, now());
+ON CONFLICT (id) DO NOTHING;
+
+-- ==============================================================================
+-- ACTUALIZACIÓN SEGURA (IDEMPOTENTE) DE CONTACTO Y COBERTURA EN REGISTRO EXISTENTE
+-- Agrega/actualiza los campos editables de Contacto, Aviso de Privacidad y
+-- Cobertura en 'lumesa_main' SIN sobrescribir slides, cupones, pagos, footer
+-- ni el catálogo de productos.
+-- ==============================================================================
+UPDATE public.site_content
+SET
+  content = jsonb_set(
+    jsonb_set(
+      content,
+      '{coverage}',
+      '{
+        "tag": "COBERTURA",
+        "title": "¿Tu empresa está fuera de San Luis Potosí?",
+        "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+        "ctaText": ""
+      }'::jsonb,
+      true
+    ),
+    '{contact}',
+    COALESCE(content->'contact', '{}'::jsonb) || '{
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\n\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\n\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\n\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
+    }'::jsonb,
+    true
+  ),
+  updated_at = timezone('utc'::text, now())
+WHERE id = 'lumesa_main';
+
+-- ==============================================================================
+-- VERIFICACIÓN FINAL DE TABLAS CREADAS EN SUPABASE
+-- ==============================================================================
+SELECT 'site_content' AS tabla, COUNT(*) AS registros FROM public.site_content
+UNION ALL
+SELECT 'products' AS tabla, COUNT(*) AS registros FROM public.products
+UNION ALL
+SELECT 'orders' AS tabla, COUNT(*) AS registros FROM public.orders
+UNION ALL
+SELECT 'contact_leads' AS tabla, COUNT(*) AS registros FROM public.contact_leads;

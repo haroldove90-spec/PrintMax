@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Migraciones seguras para orders
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cfdi_use TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS tax_regime TEXT;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS discount_coupon TEXT;
@@ -109,15 +110,18 @@ CREATE TABLE IF NOT EXISTS public.contact_leads (
   company TEXT,
   email TEXT NOT NULL,
   phone TEXT,
-  interest TEXT NOT NULL DEFAULT 'renta',
+  interest TEXT NOT NULL DEFAULT 'Cotización de renta',
   message TEXT,
   status TEXT NOT NULL DEFAULT 'nuevo',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Migración segura para contact_leads (permite guardar cualquier motivo editable desde el CMS)
+ALTER TABLE public.contact_leads ALTER COLUMN interest SET DEFAULT 'Cotización de renta';
+
 -- ==============================================================================
 -- POLÍTICAS DE ACCESO (ROW LEVEL SECURITY - RLS)
--- Permitir lectura y escritura con la clave anónima (sb_publishable_...)
+-- Permitir lectura y escritura con la clave pública de Supabase
 -- ==============================================================================
 
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
@@ -212,7 +216,7 @@ VALUES (
         "id": 1,
         "tag": "Presentación / Marca y Experiencia",
         "title": "Innovación y Tecnología Kyocera en México",
-        "subtitle": "Más de 30 años respaldando el éxito y la productividad de tu empresa con soluciones documentales de vanguardia.",
+        "subtitle": "Respaldando el éxito y la productividad de tu empresa con soluciones documentales de vanguardia.",
         "ctaPrimaryText": "Explorar Soluciones",
         "ctaPrimaryAction": "hardware",
         "ctaSecondaryText": "Ir a Tienda en Línea",
@@ -261,47 +265,272 @@ VALUES (
       }
     ],
     "showTrustMetrics": false,
+    "visibility": {
+      "showTrustMetrics": false,
+      "showQuickPortals": true,
+      "showQueHacemos": true,
+      "showSobreNosotros": true,
+      "showAboutStats": false,
+      "showSlideImages": true,
+      "showCoverageMap": true,
+      "showSoftwareHighlights": false,
+      "showSoftwareSection": false
+    },
     "trustMetrics": [
       {
-        "value": "+30",
-        "label": "Años de Experiencia",
-        "description": "Liderando soluciones de impresión y gestión documental en México"
+        "value": "",
+        "label": "Renta a tu medida",
+        "description": "pago mensual según cuánto imprimes"
       },
       {
-        "value": "+2,000",
-        "label": "Clientes Satisfechos",
-        "description": "Empresas, corporativos, escuelas y despachos a nivel nacional"
+        "value": "",
+        "label": "Venta de equipos",
+        "description": "multifuncionales e impresoras para cada tamaño de oficina"
       },
       {
-        "value": "< 24h",
-        "label": "Respuesta Técnica",
-        "description": "Garantía de asistencia técnica y soporte en sitio"
+        "value": "",
+        "label": "Servicio técnico",
+        "description": "mantenimiento y soporte para tu equipo"
       },
       {
-        "value": "100%",
-        "label": "Original Kyocera",
-        "description": "Tóner, consumibles y refacciones genuinas de importación directa"
+        "value": "",
+        "label": "Asesoría personalizada",
+        "description": "te ayudamos a elegir entre blanco y negro, color, carta o doble carta"
       }
     ],
     "about": {
-      "headline": "Tres Décadas de Liderazgo en Gestión Documental",
-      "subheadline": "Con base central en San Luis Potosí y cobertura a nivel nacional, respaldamos a más de 2,000 empresas con tecnología de impresión y soporte técnico especializado.",
+      "badgeText": "Distribuidor Kiosera",
+      "headline": "Una empresa potosina de soluciones de impresión",
+      "subheadline": "Respaldando el éxito y la productividad de tu empresa con soluciones documentales.",
       "queHacemosTitle": "Qué Hacemos",
-      "queHacemosText": "Impulsamos la calidad, eficiencia y productividad en cada uno de sus procesos de gestión documental. Nos apasiona optimizar el rendimiento de su infraestructura tecnológica, por lo que ponemos a su disposición la venta, renta y soporte técnico especializado de equipos Kyocera. Respaldamos cada solución con ingenieros certificados directamente por Kyocera y un amplio stock de refacciones y consumibles originales, lo que nos permite garantizarle una respuesta y asistencia técnica en menos de 24 horas a partir de su llamada.",
-      "sobreNosotrosTitle": "Sobre Nosotros",
-      "sobreNosotrosText1": "Creemos firmemente que el motor de nuestro crecimiento como empresa y como personas es la absoluta satisfacción de cada cliente. Somos un centro de distribución oficial de Kyocera en México con sede en San Luis Potosí y más de dos décadas de trayectoria en el mercado.",
-      "sobreNosotrosText2": "Como representantes líderes en el sector de la impresión digital, respaldamos a una cartera de más de 2,000 clientes a nivel nacional con servicios de renta, venta y soporte técnico especializado. Desde una impresora esencial hasta robustas soluciones de software para el control y gestión del trabajo, le ofrecemos asesoramiento profesional, trato totalmente personalizado y un equipo en constante capacitación.",
-      "clientsCount": "+2,000",
-      "experienceYears": "+30"
+      "queHacemosText": "En LUMESA rentamos y vendemos multifuncionales e impresoras láser de marca Kyocera. Te ayudamos a elegir el equipo según tu volumen de impresión, si necesitas color o doble carta, y te enviamos una cotización sin compromiso.",
+      "queHacemosBullets": [
+        "Renta de equipos: Equipo instalado en tu oficina con un pago mensual. Cotizamos según tu volumen de impresión.",
+        "Venta de equipos: Multifuncionales e impresoras láser en blanco y negro y a color, tamaño carta, oficio y doble carta.",
+        "Servicio técnico: Mantenimiento y soporte para los equipos que rentas o compras con nosotros."
+      ],
+      "queHacemosChips": [
+        "Renta de Equipos",
+        "Venta de Equipos",
+        "Servicio Técnico Kyocera",
+        "Asesoría a tu Medida"
+      ],
+      "sobreNosotrosTitle": "Sobre nosotros",
+      "sobreNosotrosText1": "LUMESA nace en San Luis Potosí con una idea sencilla: que cualquier negocio pueda tener equipos de impresión de calidad profesional sin complicaciones. Trabajamos con atención directa y trato personal, desde que eliges tu equipo hasta que lo tienes funcionando en tu oficina.",
+      "sobreNosotrosText2": "",
+      "clientsCount": "",
+      "experienceYears": "",
+      "pillars": [
+        {
+          "id": "atencion-directa",
+          "icon": "award",
+          "title": "Atención directa",
+          "description": "Hablas con nosotros, no con un conmutador."
+        },
+        {
+          "id": "equipos-confiables",
+          "icon": "cpu",
+          "title": "Equipos confiables",
+          "description": "Multifuncionales e impresoras láser diseñados para trabajo de oficina diario."
+        },
+        {
+          "id": "cotizacion-medida",
+          "icon": "map-pin",
+          "title": "Cotización a tu medida",
+          "description": "Te proponemos el equipo que de verdad necesitas, ni más ni menos."
+        }
+      ]
+    },
+    "coverage": {
+      "tag": "COBERTURA",
+      "title": "¿Tu empresa está fuera de San Luis Potosí?",
+      "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+      "ctaText": ""
+    },
+    "hardwareSection": {
+      "tag": "Catálogo Oficial: Renta / Venta de Multifuncionales",
+      "title": "Equipos Kyocera en Renta y Venta Directa",
+      "subtitle": "Adquiera su multifuncional mediante compra definitiva o arrendamiento 100% deducible con tóner original y garantía directa LUMESA.",
+      "categories": [
+        {
+          "id": "a3",
+          "name": "Multifuncionales A3",
+          "subtitle": "Carta, Oficio, Doble Carta | B&N y Color",
+          "description": "Tecnología ECOSYS de larga duración y línea TASKalfa para bajo a alto volumen (hasta 11\" x 17\")."
+        },
+        {
+          "id": "a4",
+          "name": "Multifuncionales A4",
+          "subtitle": "Carta y Oficio | B&N y Color",
+          "description": "Potencia y confiabilidad en formato compacto (hasta 8.5\" x 14\") para espacios reducidos."
+        },
+        {
+          "id": "impresoras",
+          "name": "Impresoras de Alto Rendimiento",
+          "subtitle": "Carta, Oficio, Doble Carta | B&N y Color",
+          "description": "Gama galardonada de productos con innovación Kyocera. Costos operativos extraordinariamente bajos."
+        },
+        {
+          "id": "produccion",
+          "name": "Impresión de Producción",
+          "subtitle": "Inyección de Tinta de Hoja Suelta",
+          "description": "Impresoras de inyección de tinta de alta velocidad y gran volumen para aplicaciones transaccionales y correo directo."
+        }
+      ]
+    },
+    "softwareSection": {
+      "tag": "Gestión Digital & Flujos Inteligentes",
+      "title": "Software: Soluciones Inteligentes para tu Negocio",
+      "subtitle": "Optimice y asegure cada etapa del ciclo de vida de sus documentos. Transforme sus equipos multifuncionales Kyocera en centros neurálgicos de digitalización y ahorro corporativo.",
+      "solutions": [
+        {
+          "id": "impresion",
+          "title": "Software de Impresión",
+          "tagline": "Agilice flujos de trabajo personalizados",
+          "activeModule": "KYOCERA Command Center RX & KX Driver",
+          "description": "Facilite y agilice sus flujos de trabajo personalizados, al tiempo que controla e incrementa la productividad de sus procesos documentales esenciales.",
+          "benefits": [
+            "Configuración remota de perfiles de usuario por departamento",
+            "Políticas de restricción de impresión a color para reducir costos hasta 40%",
+            "Balanceo de cargas automático entre multifuncionales de la misma red",
+            "Impresión de códigos de barras y fuentes especiales directamente en el hardware"
+          ]
+        },
+        {
+          "id": "seguridad",
+          "title": "Seguridad y Control de Costos",
+          "tagline": "KYOCERA Net Manager y MyQ",
+          "activeModule": "KYOCERA Net Manager y MyQ",
+          "description": "Reduzca recursos, evite fugas de datos y pague solo por el color que utiliza. Libere impresiones mediante tarjeta de proximidad RFID o PIN seguro.",
+          "benefits": [
+            "Liberación segura Follow-Me: recoja su trabajo en cualquier equipo de la empresa",
+            "Auditoría y reportes detallados por usuario, centro de costos y departamento",
+            "Autenticación mediante credenciales corporativas (Active Directory / LDAP)",
+            "Cifrado AES de 256 bits en disco duro y sobreescritura de datos al terminar el ciclo"
+          ]
+        },
+        {
+          "id": "movil",
+          "title": "Solución Móvil y Nube",
+          "tagline": "Impresión desde smartphones y conectividad cloud",
+          "activeModule": "Kyocera Cloud Print & Scan",
+          "description": "Aproveche la movilidad de su equipo de trabajo. Imprima y digitalice directamente desde Google Drive, Microsoft OneDrive, Dropbox y teléfonos iOS / Android.",
+          "benefits": [
+            "Compatibilidad nativa con Apple AirPrint, Mopria y Kyocera Mobile Print",
+            "Escaneo con reconocimiento de texto (OCR) directo a la nube corporativa",
+            "Sin necesidad de instalar drivers en computadoras portátiles ni tablets",
+            "Cero servidores locales requeridos para entornos de trabajo híbridos o remotos"
+          ]
+        },
+        {
+          "id": "gestion",
+          "title": "Gestión de Dispositivos",
+          "tagline": "KYOCERA Fleet Services (KFS)",
+          "activeModule": "KYOCERA Fleet Services (KFS)",
+          "description": "Supervisión proactiva en tiempo real de todo su parque de impresión. Lectura automática de contadores, solicitud anticipada de tóner y diagnóstico técnico remoto.",
+          "benefits": [
+            "Despacho preventivo de tóner original antes de que el equipo se detenga",
+            "Monitoreo 24/7 de niveles de consumibles y vida útil de piezas cerámicas",
+            "Actualización remota de firmware sin interrumpir las operaciones del usuario",
+            "Reducción de hasta 65% en visitas técnicas presenciales por diagnósticos en la nube"
+          ]
+        },
+        {
+          "id": "captura",
+          "title": "Captura y Distribución",
+          "tagline": "DMConnect y KCM",
+          "activeModule": "DMConnect y KCM",
+          "description": "Convierta documentos impresos en archivos digitales inteligentes y editables (Word, Excel, PDF searchable). Enrute facturas y contratos a su sistema ERP en un toque.",
+          "benefits": [
+            "Extracción automatizada de datos vía código de barras y zonas OCR",
+            "Indexación instantánea para archivo en sistemas SAP, Oracle o carpetas compartidas",
+            "Eliminación de pasos manuales de escaneo y renombrado de expedientes",
+            "Cumplimiento normativo y trazabilidad legal de cada documento digitalizado"
+          ]
+        }
+      ]
+    },
+    "footer": {
+      "showBanner": true,
+      "showBrandColumn": true,
+      "showSectionsColumn": false,
+      "showEquiposColumn": true,
+      "showEmpresaColumn": true,
+      "showCopyrightBar": true,
+      "bannerTitle": "¿Necesitas un equipo de impresión para tu empresa? Solicita tu cotización.",
+      "bannerSubtitle": "Te asesoramos para elegir el equipo ideal y te enviamos una cotización a la medida.",
+      "bannerPhone": "(444) 812-3000",
+      "bannerWhatsAppText": "Solicitar Cotización por WhatsApp",
+      "bannerWhatsAppUrl": "https://wa.me/524448123000?text=Hola,%20me%20comunico%20desde%20la%20p%C3%A1gina%20de%20LUMESA%20para%20solicitar%20una%20cotizaci%C3%B3n.",
+      "description": "LUMESA · Renta y venta de equipos de impresión en San Luis Potosí.",
+      "address": "San Luis Potosí, S.L.P., México",
+      "schedule": "Lunes a viernes de 9:00 a 18:00 h",
+      "email": "contacto@lumesa.com.mx",
+      "sectionsTitle": "Secciones",
+      "sectionsLinks": [
+        { "id": "sec-1", "label": "Inicio", "target": "inicio" },
+        { "id": "sec-2", "label": "Nosotros", "target": "nosotros" },
+        { "id": "sec-3", "label": "Renta / Venta", "target": "renta_venta" },
+        { "id": "sec-4", "label": "Tienda en Línea", "target": "tienda" },
+        { "id": "sec-5", "label": "Contacto", "target": "contacto" }
+      ],
+      "equiposTitle": "Equipos & Servicios",
+      "equiposLinks": [
+        { "id": "eq-1", "label": "Multifuncionales A3 Color", "target": "renta_venta" },
+        { "id": "eq-2", "label": "Multifuncionales A4 Compactos", "target": "renta_venta" },
+        { "id": "eq-3", "label": "Impresoras Láser", "target": "renta_venta" },
+        { "id": "eq-4", "label": "Tóner y Consumibles", "target": "tienda" },
+        { "id": "eq-5", "label": "Planes de Renta a tu Medida", "target": "renta_venta" },
+        { "id": "eq-6", "label": "Servicio Técnico y Soporte", "target": "contacto" }
+      ],
+      "empresaTitle": "Empresa y Atención",
+      "empresaLinks": [
+        { "id": "em-1", "label": "Sobre Nosotros", "target": "nosotros" },
+        { "id": "em-2", "label": "Cobertura en San Luis Potosí", "target": "nosotros" },
+        { "id": "em-3", "label": "Contacto Directo", "target": "contacto" },
+        { "id": "em-4", "label": "Tienda en Línea", "target": "tienda" },
+        { "id": "em-5", "label": "Aviso de privacidad", "target": "contacto" },
+        { "id": "em-6", "label": "Acceso Admin Autoadministrable →", "target": "admin" }
+      ],
+      "copyrightText": "© 2026 LUMESA. Todos los derechos reservados. Kyocera, ECOSYS y TASKalfa son marcas registradas de sus respectivos titulares."
+    },
+    "whatsappButton": {
+      "label": "WhatsApp Asesor LUMESA",
+      "phone": "524448123000",
+      "defaultMessage": "Hola, me comunico desde la página de LUMESA para solicitar una cotización.",
+      "enabled": true
     },
     "contact": {
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "cardTitle": "",
+      "cardSubtitle": "",
       "phone": "(444) 812-3000",
       "tollFree": "01 800 KYOCERA",
       "salesEmail": "ventas@lumesa.mx",
       "supportEmail": "soporte@lumesa.mx",
       "address": "Av. Venustiano Carranza #1450, Col. Tequisquiapan, San Luis Potosí, S.L.P. C.P. 78230",
       "schedule": "Lunes a Viernes de 09:00 a 18:00 hrs",
-      "whatsapp": "524448123000"
+      "whatsapp": "524448123000",
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\n\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\n\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\n\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
     },
     "support": {
       "annualPolicyPrice": 14500,
@@ -311,6 +540,55 @@ VALUES (
   }'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- ==============================================================================
+-- ACTUALIZACIÓN SEGURA (IDEMPOTENTE) DE CONTACTO Y COBERTURA EN REGISTRO EXISTENTE
+-- Agrega/actualiza los campos editables de Contacto, Aviso de Privacidad y
+-- Cobertura en 'lumesa_main' SIN sobrescribir slides, cupones, pagos, footer
+-- ni el catálogo de productos.
+-- ==============================================================================
+UPDATE public.site_content
+SET
+  content = jsonb_set(
+    jsonb_set(
+      content,
+      '{coverage}',
+      '{
+        "tag": "COBERTURA",
+        "title": "¿Tu empresa está fuera de San Luis Potosí?",
+        "text": "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+        "ctaText": ""
+      }'::jsonb,
+      true
+    ),
+    '{contact}',
+    COALESCE(content->'contact', '{}'::jsonb) || '{
+      "tag": "",
+      "title": "¿En qué podemos ayudarte?",
+      "subtitle": "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "whatsappCtaText": "Contacta a un asesor vía WhatsApp",
+      "whatsappMessage": "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+      "emailSectionTitle": "Envíanos un correo electrónico",
+      "emailSectionSubtitle": "Completa el siguiente formulario y envíanos tu solicitud.",
+      "formButtonText": "Enviar solicitud",
+      "contactReasons": [
+        "Cotización de renta",
+        "Cotización de compra",
+        "Información sobre equipos",
+        "Asesoría sobre un equipo que ya tengo",
+        "Otra consulta"
+      ],
+      "messageMaxLength": 300,
+      "privacyNoticeTitle": "Aviso de Privacidad",
+      "privacyNoticeContent": "En LUMESA valoramos y protegemos la privacidad de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP).\n\nLos datos proporcionados en este formulario (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de tu solicitud) serán utilizados exclusivamente para atender tu consulta, elaborar cotizaciones de renta o compra de equipos de impresión y brindarte seguimiento comercial o técnico.\n\nNo compartimos ni transferimos tu información a terceros sin tu consentimiento. Puedes solicitar en cualquier momento el acceso, rectificación, cancelación u oposición (derechos ARCO) respecto a tus datos personales escribiendo a nuestros canales oficiales de atención.\n\nEste es un texto provisional del Aviso de Privacidad; el administrador de LUMESA puede actualizarlo en cualquier momento desde el Panel de Administración (CMS Contenidos Web → Contacto).",
+      "successTitle": "¡Solicitud enviada!",
+      "successMessage": "Gracias por escribirnos. Hemos recibido tu mensaje y pronto nos pondremos en contacto contigo.",
+      "errorMessage": "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp."
+    }'::jsonb,
+    true
+  ),
+  updated_at = timezone('utc'::text, now())
+WHERE id = 'lumesa_main';
 
 -- ==============================================================================
 -- VERIFICACIÓN FINAL DE TABLAS CREADAS EN SUPABASE

@@ -1,5 +1,5 @@
-// LUMESA Service Worker (v2 - Fast & Dev-Safe)
-const CACHE_NAME = 'lumesa-pwa-v2';
+// LUMESA Service Worker (v3 - Fast & Dev-Safe)
+const CACHE_NAME = 'lumesa-pwa-v3';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/lumesalogo.png',

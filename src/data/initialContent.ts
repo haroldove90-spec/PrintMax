@@ -2,11 +2,29 @@ import { SiteContent, OrderDetails, AdminUser, ContentVisibility, FooterConfig, 
 import { HERO_SLIDES, TRUST_METRICS, SOFTWARE_SOLUTIONS } from './mockData';
 
 export const DEFAULT_COVERAGE: CoverageConfig = {
-  tag: "Cobertura",
-  title: "Cobertura",
-  text: "Atendemos en San Luis Potosí. ¿Tu empresa está en otra ciudad? Escríbenos y revisamos las opciones de servicio para tu zona.",
-  ctaText: "Escríbenos y revisamos las opciones de servicio para tu zona"
+  tag: "COBERTURA",
+  title: "¿Tu empresa está fuera de San Luis Potosí?",
+  text: "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
+  ctaText: ""
 };
+
+export const DEFAULT_CONTACT_REASONS: string[] = [
+  "Cotización de renta",
+  "Cotización de compra",
+  "Información sobre equipos",
+  "Asesoría sobre un equipo que ya tengo",
+  "Otra consulta"
+];
+
+export const DEFAULT_PRIVACY_NOTICE = `LUMESA (con domicilio en San Luis Potosí, S.L.P., México) es responsable del uso y protección de sus datos personales, de conformidad con la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.
+
+Los datos personales que recabamos a través de nuestro formulario de contacto (nombre completo, empresa o institución, correo electrónico, teléfono/WhatsApp y detalles de su solicitud) serán utilizados exclusivamente para:
+• Atender sus solicitudes de información, cotizaciones de renta o compra de equipos de impresión y soporte técnico.
+• Dar seguimiento comercial y asesoría personalizada respecto a nuestros productos y servicios.
+
+Sus datos no serán compartidos con terceros ajenos a la operación de LUMESA sin su consentimiento. Usted puede ejercer en cualquier momento sus derechos ARCO (Acceso, Rectificación, Cancelación u Oposición) enviando un correo a contacto@lumesa.com.mx.
+
+*Aviso provisional listo para actualizarse con el texto legal definitivo desde el Panel Administrativo (CMS).*`;
 
 export const DEFAULT_FOOTER_CONFIG: FooterConfig = {
   showBanner: true,
@@ -190,9 +208,20 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
     enabled: true
   },
   contact: {
-    tag: "Atención Personalizada Inmediata",
-    title: "Contacto: ¿En qué podemos ayudarte?",
-    subtitle: "Estamos listos para impulsar la productividad de su negocio con tecnología Kyocera y servicio LUMESA. Si necesita asesoría para elegir el equipo ideal, cotizar un servicio de renta o venta, o requiere soporte técnico especializado, póngase en contacto con nosotros.",
+    tag: "",
+    title: "¿En qué podemos ayudarte?",
+    subtitle: "Escríbenos para conocer tus necesidades y recibir asesoría sobre la renta o compra de equipos de impresión.",
+    whatsappCtaText: "Contacta a un asesor vía WhatsApp",
+    whatsappMessage: "Hola LUMESA, me gustaría recibir asesoría sobre la renta o compra de equipos de impresión.",
+    emailSectionTitle: "Envíanos un correo electrónico",
+    emailSectionSubtitle: "Completa el siguiente formulario y envíanos tu solicitud.",
+    contactReasons: DEFAULT_CONTACT_REASONS,
+    messageMaxLength: 300,
+    privacyNoticeTitle: "Aviso de Privacidad",
+    privacyNoticeContent: DEFAULT_PRIVACY_NOTICE,
+    successTitle: "¡Solicitud enviada!",
+    successMessage: "Gracias por contactar a LUMESA. Hemos recibido tu información y nos pondremos en contacto contigo.",
+    errorMessage: "No pudimos enviar tu solicitud. Inténtalo nuevamente o contáctanos por WhatsApp.",
     cardTitle: "Centro de Atención a Clientes y Empresas",
     cardSubtitle: "Distribuidores autorizados de Kyocera Japón con soporte técnico garantizado en menos de 24 horas.",
     phone: "(444) 812-3000",
@@ -202,7 +231,7 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
     address: "Av. Venustiano Carranza #1450, Col. Tequisquiapan, San Luis Potosí, S.L.P. C.P. 78230",
     schedule: "Lunes a Viernes de 09:00 a 18:00 hrs",
     whatsapp: "524448123000",
-    formButtonText: "Enviar Solicitud a un Asesor LUMESA"
+    formButtonText: "Enviar solicitud"
   },
   support: {
     annualPolicyPrice: 14500,
