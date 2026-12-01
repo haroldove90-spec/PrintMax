@@ -162,12 +162,14 @@ async function patchOrderInSupabase(
   }
 ): Promise<boolean> {
   const { url, key } = getSupabaseServerConfig();
-  const headers = {
+  const headers: Record<string, string> = {
     apikey: key,
-    Authorization: `Bearer ${key}`,
     'Content-Type': 'application/json',
     Prefer: 'return=minimal'
   };
+  if (key.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
 
   const fullPayload: Record<string, unknown> = {
     updated_at: new Date().toISOString()

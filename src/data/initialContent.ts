@@ -1,5 +1,6 @@
 import { SiteContent, OrderDetails, AdminUser, ContentVisibility, FooterConfig, CoverageConfig, HeroSlide } from '../types';
 import { HERO_SLIDES, TRUST_METRICS, SOFTWARE_SOLUTIONS } from './mockData';
+import { normalizeSupabaseStorageUrl } from '../utils/productHelpers';
 
 export const DEFAULT_COVERAGE: CoverageConfig = {
   tag: "COBERTURA",
@@ -92,6 +93,7 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
         ...(HERO_SLIDES[i] || {}),
         ...existing,
         id: existing.id || i + 1,
+        imageUrl: normalizeSupabaseStorageUrl(existing.imageUrl || HERO_SLIDES[i]?.imageUrl || ''),
         features: Array.isArray(existing.features) && existing.features.length > 0 
           ? existing.features 
           : (HERO_SLIDES[i]?.features || [])

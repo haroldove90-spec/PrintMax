@@ -65,6 +65,7 @@ import {
   saveProductsBatchToSupabase, 
   saveOrderToSupabase, 
   saveContactLeadToSupabase,
+  uploadSliderImageToSupabase,
   SUPABASE_PROJECT_ID, 
   SUPABASE_URL, 
   SUPABASE_ANON_KEY 
@@ -94,7 +95,7 @@ import {
   ContactLead,
   ContactLeadStatus
 } from '../../types';
-import { getProductListingType, getListingTypeLabel, formatWhatsAppPhone } from '../../utils/productHelpers';
+import { getProductListingType, getListingTypeLabel, formatWhatsAppPhone, normalizeSupabaseStorageUrl } from '../../utils/productHelpers';
 import {
   DEFAULT_VISIBILITY,
   INITIAL_SITE_CONTENT,
@@ -230,6 +231,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [cmsSaving, setCmsSaving] = useState(false);
   const [cmsSaveError, setCmsSaveError] = useState<string | null>(null);
   const [activeSlideEditor, setActiveSlideEditor] = useState<number>(0);
+  const [uploadingSlideImage, setUploadingSlideImage] = useState(false);
+  const [slideUploadError, setSlideUploadError] = useState<string | null>(null);
   const [newBulletInput, setNewBulletInput] = useState('');
   const [activeSoftwareIndex, setActiveSoftwareIndex] = useState<number>(0);
   const [newQueBulletInput, setNewQueBulletInput] = useState('');
@@ -593,8 +596,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ...(editableContent.visibility || {}),
       showTrustMetrics: editableContent.showTrustMetrics ?? editableContent.visibility?.showTrustMetrics ?? false
     };
+    const normalizedSlidesToSave = normalizeHeroSlides(editableContent.slides).map((slide) => ({
+      ...slide,
+      imageUrl: normalizeSupabaseStorageUrl(slide.imageUrl)
+    }));
     const contentToSave: SiteContent = {
       ...editableContent,
+      slides: normalizedSlidesToSave,
       showTrustMetrics: finalVis.showTrustMetrics,
       visibility: finalVis,
       about: {
@@ -3687,21 +3695,86 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
-                        URL de la Imagen de Fondo
-                      </label>
+                    <div className="sm:col-span-2 space-y-2.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                          URL de la Imagen de Fondo
+                        </label>
+                        <label className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#394B61] hover:bg-[#F27C36] text-white text-xs font-bold transition cursor-pointer shrink-0">
+                          {uploadingSlideImage ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Subiendo...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>Subir Imagen desde mi Equipo</span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlideImage}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              setUploadingSlideImage(true);
+                              setSlideUploadError(null);
+                              const result = await uploadSliderImageToSupabase(file, activeSlideEditor + 1);
+                              setUploadingSlideImage(false);
+                              if (result.error || !result.url) {
+                                setSlideUploadError(result.error || 'No se pudo subir la imagen.');
+                                return;
+                              }
+                              const updatedSlides = normalizedSlides.map((s, idx) =>
+                                idx === activeSlideEditor ? { ...s, imageUrl: result.url! } : s
+                              );
+                              setEditableContent({ ...editableContent, slides: updatedSlides });
+                            }}
+                          />
+                        </label>
+                      </div>
+
                       <input
                         type="url"
                         value={currentSlide.imageUrl || ''}
                         onChange={(e) => {
+                          const cleanUrl = normalizeSupabaseStorageUrl(e.target.value);
+                          setSlideUploadError(null);
                           const updatedSlides = normalizedSlides.map((s, idx) =>
-                            idx === activeSlideEditor ? { ...s, imageUrl: e.target.value } : s
+                            idx === activeSlideEditor ? { ...s, imageUrl: cleanUrl } : s
                           );
                           setEditableContent({ ...editableContent, slides: updatedSlides });
                         }}
+                        placeholder="https://... (o usa el botón Subir Imagen)"
                         className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] font-mono"
                       />
+
+                      {slideUploadError && (
+                        <div className="p-2.5 rounded-xl bg-red-950/80 border border-red-700 text-red-200 text-xs flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                          <span>{slideUploadError}</span>
+                        </div>
+                      )}
+
+                      {normalizeSupabaseStorageUrl(currentSlide.imageUrl) && (
+                        <div className="rounded-xl overflow-hidden border border-[#394B61] bg-[#000000] relative h-32 sm:h-40">
+                          <img
+                            src={normalizeSupabaseStorageUrl(currentSlide.imageUrl)}
+                            alt={`Vista previa Slide ${activeSlideEditor + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover object-center"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end p-2.5">
+                            <span className="text-[11px] font-semibold text-slate-200">
+                              Vista previa activa — Slide {activeSlideEditor + 1}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* BOTÓN DIRECTO DE GUARDADO DEL SLIDER */}

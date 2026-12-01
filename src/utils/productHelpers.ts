@@ -237,29 +237,54 @@ function normalizeModelKey(value?: string): string {
 }
 
 /**
- * Normalizes a datasheet URL. If a Supabase Dashboard preview URL is pasted by an admin,
- * automatically converts it into its corresponding public Supabase Storage URL.
+ * Normalizes a Supabase Storage URL. If a Supabase Dashboard preview URL is pasted by an admin
+ * (e.g. https://supabase.com/dashboard/project/<ref>/storage/files/buckets/<bucket>?preview=<file>),
+ * automatically converts it into its real public Supabase Storage object URL.
  */
-export function normalizeDatasheetUrl(rawUrl?: string): string | undefined {
+export function normalizeSupabaseStorageUrl(rawUrl?: string): string {
   const trimmed = (rawUrl || '').trim();
-  if (!trimmed) return undefined;
+  if (!trimmed) return '';
 
   try {
     const parsed = new URL(trimmed);
     const dashboardMatch = parsed.pathname.match(
-      /^\/dashboard\/project\/([^/]+)\/storage\/files\/buckets\/([^/]+)$/
+      /^\/dashboard\/project\/([^/]+)\/storage\/(?:files\/)?buckets\/([^/]+)\/?$/
     );
     const previewFile = parsed.searchParams.get('preview');
-    if (parsed.hostname === 'supabase.com' && dashboardMatch && previewFile) {
+    if (
+      (parsed.hostname === 'supabase.com' || parsed.hostname === 'app.supabase.com') &&
+      dashboardMatch &&
+      previewFile
+    ) {
       const projectRef = dashboardMatch[1];
       const bucket = dashboardMatch[2];
-      return `https://${projectRef}.supabase.co/storage/v1/object/public/${bucket}/${encodeURIComponent(previewFile)}`;
+      const cleanPath = previewFile
+        .replace(/^\/+/, '')
+        .split('/')
+        .map((segment) => {
+          try {
+            return encodeURIComponent(decodeURIComponent(segment));
+          } catch {
+            return encodeURIComponent(segment);
+          }
+        })
+        .join('/');
+      return `https://${projectRef}.supabase.co/storage/v1/object/public/${bucket}/${cleanPath}`;
     }
   } catch {
     // Return raw string if URL parsing fails
   }
 
   return trimmed;
+}
+
+/**
+ * Normalizes a datasheet URL. If a Supabase Dashboard preview URL is pasted by an admin,
+ * automatically converts it into its corresponding public Supabase Storage URL.
+ */
+export function normalizeDatasheetUrl(rawUrl?: string): string | undefined {
+  const normalized = normalizeSupabaseStorageUrl(rawUrl);
+  return normalized || undefined;
 }
 
 export function resolveProductDatasheetUrl(

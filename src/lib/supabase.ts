@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { SiteContent, Product, OrderDetails, OrderStatus, ContactLead, ContactLeadStatus } from '../types';
-import { normalizeDatasheetUrl, resolveProductDatasheetUrl } from '../utils/productHelpers';
+import { normalizeDatasheetUrl, normalizeSupabaseStorageUrl, resolveProductDatasheetUrl } from '../utils/productHelpers';
 
 export const SUPABASE_URL = 'https://mzxmiwvesflacxxerlxl.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_pvTWBDSQh30B6D-yBxUlnQ_RBEymjgM';
@@ -91,19 +91,31 @@ export async function fetchSiteContentFromSupabase(): Promise<SiteContent | null
 
 export async function saveSiteContentToSupabase(content: SiteContent): Promise<boolean> {
   try {
+    const normalizedSlides = Array.isArray(content.slides)
+      ? content.slides.map((slide) => ({
+          ...slide,
+          imageUrl: normalizeSupabaseStorageUrl(slide.imageUrl)
+        }))
+      : content.slides;
+
+    const contentWithCleanUrls: SiteContent = {
+      ...content,
+      slides: normalizedSlides
+    };
+
     // Defense-in-depth: never store private Mercado Pago access tokens in public site_content
-    const sanitizedContent: SiteContent = content.paymentConfig?.mercadoPago
+    const sanitizedContent: SiteContent = contentWithCleanUrls.paymentConfig?.mercadoPago
       ? {
-          ...content,
+          ...contentWithCleanUrls,
           paymentConfig: {
-            ...content.paymentConfig,
+            ...contentWithCleanUrls.paymentConfig,
             mercadoPago: {
-              ...content.paymentConfig.mercadoPago,
+              ...contentWithCleanUrls.paymentConfig.mercadoPago,
               accessToken: ''
             }
           }
         }
-      : content;
+      : contentWithCleanUrls;
 
     const { error } = await supabase
       .from('site_content')
@@ -371,6 +383,49 @@ export async function uploadProductImageToSupabase(
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return { error: `Error inesperado al subir imagen: ${msg}` };
+  }
+}
+
+export async function uploadSliderImageToSupabase(
+  file: File,
+  slideIndex = 1
+): Promise<{ url?: string; error?: string }> {
+  try {
+    if (!file.type.startsWith('image/')) {
+      return { error: 'Por favor selecciona un archivo de imagen válido (PNG, JPG, WEBP).' };
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      return { error: 'La imagen supera el límite de 8 MB. Comprímela antes de subirla.' };
+    }
+
+    const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const filePath = `slider/slide-${slideIndex}-${Date.now()}.${ext}`;
+
+    // Upload to product-images bucket (guaranteed public & writable via configured RLS policies)
+    const { error: uploadError } = await supabase.storage
+      .from(SUPABASE_PRODUCT_IMAGES_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: file.type
+      });
+
+    if (uploadError) {
+      return { error: `Error al subir imagen del slider: ${uploadError.message}` };
+    }
+
+    const { data } = supabase.storage
+      .from(SUPABASE_PRODUCT_IMAGES_BUCKET)
+      .getPublicUrl(filePath);
+
+    if (!data?.publicUrl) {
+      return { error: 'Se subió la imagen pero no se pudo generar la URL pública.' };
+    }
+
+    return { url: data.publicUrl };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { error: `Error inesperado al subir imagen del slider: ${msg}` };
   }
 }
 

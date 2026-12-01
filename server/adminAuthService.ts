@@ -114,6 +114,33 @@ export function verifyAdminSessionToken(authHeader?: string): AuthenticatedAdmin
   }
 }
 
+function buildSupabaseHeaders(key: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: key,
+    'Content-Type': 'application/json'
+  };
+  if (key.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+async function callVerifyAdminRpc(
+  url: string,
+  key: string,
+  identifier: string,
+  password: string
+): Promise<Response> {
+  return fetch(`${url}/rest/v1/rpc/verify_admin_login`, {
+    method: 'POST',
+    headers: buildSupabaseHeaders(key),
+    body: JSON.stringify({
+      p_identifier: identifier,
+      p_password: password
+    })
+  });
+}
+
 export async function authenticateAdminUser(input: {
   identifier?: unknown;
   password?: unknown;
@@ -138,21 +165,26 @@ export async function authenticateAdminUser(input: {
     };
   }
 
-  const { url, key } = getSupabaseServerConfig();
+  const primary = getSupabaseServerConfig();
 
   try {
-    const response = await fetch(`${url}/rest/v1/rpc/verify_admin_login`, {
-      method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        p_identifier: identifier,
-        p_password: password
-      })
-    });
+    let response = await callVerifyAdminRpc(primary.url, primary.key, identifier, password);
+
+    // If an older or mismatched env secret failed, retry against the active LUMESA Supabase project
+    if (
+      !response.ok &&
+      (primary.url !== DEFAULT_SUPABASE_URL || primary.key !== DEFAULT_SUPABASE_ANON_KEY)
+    ) {
+      const fallbackRes = await callVerifyAdminRpc(
+        DEFAULT_SUPABASE_URL,
+        DEFAULT_SUPABASE_ANON_KEY,
+        identifier,
+        password
+      );
+      if (fallbackRes.ok) {
+        response = fallbackRes;
+      }
+    }
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');

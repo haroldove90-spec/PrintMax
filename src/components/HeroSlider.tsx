@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, CheckCircle2, ArrowRight, Sparkles } from 'l
 import { AppSection, HeroSlide } from '../types';
 import { HERO_SLIDES } from '../data/mockData';
 import { FormattedText } from './FormattedText';
+import { normalizeSupabaseStorageUrl } from '../utils/productHelpers';
 
 interface HeroSliderProps {
   onNavigate: (section: AppSection) => void;
@@ -14,6 +15,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ onNavigate, slides, show
   const activeSlides = slides && slides.length > 0 ? slides : HERO_SLIDES;
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [failedImageUrls, setFailedImageUrls] = useState<Record<string, boolean>>({});
 
   const nextSlide = useCallback(() => {
     setCurrentSlide((prev) => (prev + 1) % activeSlides.length);
@@ -61,6 +63,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ onNavigate, slides, show
       <div className="relative min-h-[580px] lg:min-h-[640px] flex items-center">
         {activeSlides.map((slide: HeroSlide, index: number) => {
           const isActive = index === currentSlide;
+          const resolvedImageUrl = normalizeSupabaseStorageUrl(slide.imageUrl);
+          const canRenderImage = showImages && Boolean(resolvedImageUrl) && !failedImageUrls[resolvedImageUrl];
           return (
             <div
               key={slide.id}
@@ -68,14 +72,18 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ onNavigate, slides, show
                 isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
               }`}
             >
-              {showImages ? (
+              {canRenderImage ? (
                 <>
                   <img
-                    src={slide.imageUrl}
+                    src={resolvedImageUrl}
                     alt={slide.title}
                     loading={index === 0 ? 'eager' : 'lazy'}
                     decoding="async"
+                    referrerPolicy="no-referrer"
                     fetchPriority={index === 0 ? 'high' : 'low'}
+                    onError={() => {
+                      setFailedImageUrls((prev) => ({ ...prev, [resolvedImageUrl]: true }));
+                    }}
                     className="w-full h-full object-cover object-center scale-105 transition-transform duration-10000"
                   />
                   <div className="absolute inset-0 bg-gradient-to-r from-[#000000] via-[#182F4F]/80 to-[#000000]/60" />
