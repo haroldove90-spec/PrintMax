@@ -3501,6 +3501,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                        Palabra o Frase Resaltada en Naranja (#F47B35)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentSlide.highlightText || ''}
+                        onChange={(e) => {
+                          const updatedSlides = normalizedSlides.map((s, idx) =>
+                            idx === activeSlideEditor ? { ...s, highlightText: e.target.value } : s
+                          );
+                          setEditableContent({ ...editableContent, slides: updatedSlides });
+                        }}
+                        placeholder="Ej: rentar, equipo adecuado, parte de tu empresa."
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-[#F47B35] font-semibold px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
                         Subtítulo / Descripción
                       </label>
                       <textarea
@@ -3551,7 +3569,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <div>
                             <label className="block text-[11px] text-slate-300 mb-1">Destino al hacer clic:</label>
                             <select
-                              value={currentSlide.ctaPrimaryAction || 'hardware'}
+                              value={currentSlide.ctaPrimaryAction || 'renta_venta'}
                               onChange={(e) => {
                                 const updatedSlides = normalizedSlides.map((s, idx) =>
                                   idx === activeSlideEditor ? { ...s, ctaPrimaryAction: e.target.value } : s
@@ -3560,10 +3578,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               }}
                               className="w-full text-xs bg-[#000000] text-white px-3 py-2 rounded-lg border border-[#394B61]"
                             >
-                              <option value="hardware">Renta / Venta de Equipos Kyocera</option>
+                              <option value="#ventajas-renta">Sección «¿Por qué muchas empresas eligen rentar?»</option>
+                              <option value="renta_venta">Equipos (Renta / Venta)</option>
                               <option value="tienda">Tienda en Línea</option>
-                              <option value="software">Software y Soluciones Documentales</option>
-                              <option value="contacto">Contacto & Cotización Inmediata</option>
+                              <option value="nosotros">Nosotros</option>
+                              <option value="contacto">Contacto</option>
                             </select>
                           </div>
                         </div>

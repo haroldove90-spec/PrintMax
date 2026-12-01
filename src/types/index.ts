@@ -184,6 +184,7 @@ export interface HeroSlide {
   id: number;
   tag: string;
   title: string;
+  highlightText?: string;
   subtitle: string;
   ctaPrimaryText: string;
   ctaPrimaryAction: string;
@@ -292,6 +293,31 @@ export interface CoverageConfig {
   ctaText?: string;
 }
 
+export interface RentalBenefitItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+}
+
+export interface RentalBenefitsConfig {
+  title: string;
+  subtitle: string;
+  items: RentalBenefitItem[];
+}
+
+export interface KnowLumesaCardItem {
+  id: string;
+  title: string;
+  description: string;
+  target: AppSection;
+}
+
+export interface KnowLumesaConfig {
+  title: string;
+  cards: KnowLumesaCardItem[];
+}
+
 export interface SiteContent {
   _lastUpdated?: number;
   slides: HeroSlide[];
@@ -320,6 +346,8 @@ export interface SiteContent {
     experienceYears: string;
     pillars?: PillarItem[];
   };
+  rentalBenefits?: RentalBenefitsConfig;
+  knowLumesa?: KnowLumesaConfig;
   coverage?: CoverageConfig;
   hardwareSection?: {
     tag?: string;

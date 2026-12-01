@@ -1,4 +1,4 @@
-import { SiteContent, OrderDetails, AdminUser, ContentVisibility, FooterConfig, CoverageConfig, HeroSlide } from '../types';
+import { SiteContent, OrderDetails, AdminUser, ContentVisibility, FooterConfig, CoverageConfig, HeroSlide, RentalBenefitsConfig, KnowLumesaConfig } from '../types';
 import { HERO_SLIDES, TRUST_METRICS, SOFTWARE_SOLUTIONS } from './mockData';
 import { normalizeSupabaseStorageUrl } from '../utils/productHelpers';
 
@@ -7,6 +7,85 @@ export const DEFAULT_COVERAGE: CoverageConfig = {
   title: "¿Tu empresa está fuera de San Luis Potosí?",
   text: "Escríbenos y con gusto revisamos las opciones de servicio para tu zona.",
   ctaText: ""
+};
+
+export const DEFAULT_RENTAL_BENEFITS: RentalBenefitsConfig = {
+  title: "¿Por qué muchas empresas eligen rentar?",
+  subtitle: "La renta de equipos de impresión puede ser una alternativa para empresas que buscan cubrir sus necesidades de impresión sin realizar una inversión de compra.",
+  items: [
+    {
+      id: "ben-1",
+      title: "Sin adquirir el equipo",
+      description: "Cuenta con equipos de impresión mediante una modalidad de renta, sin tener que adquirirlos directamente como parte de los activos de tu empresa.",
+      icon: "printer"
+    },
+    {
+      id: "ben-2",
+      title: "Conserva tus recursos",
+      description: "Destina tu presupuesto a otras prioridades de tu empresa.",
+      icon: "wallet"
+    },
+    {
+      id: "ben-3",
+      title: "Control de tu volumen de impresión",
+      description: "Conoce cuánto imprime tu empresa y lleva un mejor control de sus necesidades de impresión.",
+      icon: "chart"
+    },
+    {
+      id: "ben-4",
+      title: "Mantenimiento incluido",
+      description: "La renta contempla mantenimiento de los equipos durante el periodo del servicio.",
+      icon: "wrench"
+    },
+    {
+      id: "ben-5",
+      title: "Atención ante fallas",
+      description: "Cuenta con atención cuando el equipo presente alguna falla o eventualidad.",
+      icon: "headset"
+    },
+    {
+      id: "ben-6",
+      title: "Planeación de recursos",
+      description: "Considera la renta de equipos dentro de la planeación de gastos de tu empresa.",
+      icon: "calendar"
+    },
+    {
+      id: "ben-7",
+      title: "Beneficios fiscales",
+      description: "La renta puede ofrecer beneficios fiscales. Su aplicación depende de tu régimen fiscal y de la orientación de tu contador.",
+      icon: "receipt"
+    },
+    {
+      id: "ben-8",
+      title: "Funciones en un solo equipo",
+      description: "Imprime, copia y escanea documentos desde un mismo equipo.",
+      icon: "layers"
+    }
+  ]
+};
+
+export const DEFAULT_KNOW_LUMESA: KnowLumesaConfig = {
+  title: "Conoce LUMESA",
+  cards: [
+    {
+      id: "know-equipos",
+      title: "Equipos",
+      description: "Conoce nuestros equipos.",
+      target: "renta_venta"
+    },
+    {
+      id: "know-nosotros",
+      title: "Nosotros",
+      description: "Conoce LUMESA.",
+      target: "nosotros"
+    },
+    {
+      id: "know-contacto",
+      title: "Contacto",
+      description: "Ponte en contacto.",
+      target: "contacto"
+    }
+  ]
 };
 
 export const DEFAULT_CONTACT_REASONS: string[] = [
@@ -93,23 +172,23 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
         ...(HERO_SLIDES[i] || {}),
         ...existing,
         id: existing.id || i + 1,
+        highlightText: existing.highlightText !== undefined ? existing.highlightText : (HERO_SLIDES[i]?.highlightText || ''),
         imageUrl: normalizeSupabaseStorageUrl(existing.imageUrl || HERO_SLIDES[i]?.imageUrl || ''),
-        features: Array.isArray(existing.features) && existing.features.length > 0 
-          ? existing.features 
-          : (HERO_SLIDES[i]?.features || [])
+        features: Array.isArray(existing.features) ? existing.features : []
       });
     } else {
       result.push(HERO_SLIDES[i] || {
         id: i + 1,
         tag: `Diapositiva ${i + 1}`,
         title: `Diapositiva ${i + 1}`,
+        highlightText: '',
         subtitle: '',
-        ctaPrimaryText: 'Ver Catálogo',
-        ctaPrimaryAction: 'tienda',
-        ctaSecondaryText: 'Cotizar',
+        ctaPrimaryText: 'Explora nuestros equipos',
+        ctaPrimaryAction: 'renta_venta',
+        ctaSecondaryText: 'Contáctanos',
         ctaSecondaryAction: 'contacto',
         badgeText: 'LUMESA',
-        imageUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1920&q=80',
+        imageUrl: 'https://mzxmiwvesflacxxerlxl.supabase.co/storage/v1/object/public/slider/0022eabc-23b8-4a15-9e57-b84016386ab9.jpg',
         features: []
       });
     }
@@ -119,6 +198,8 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
 
 export const INITIAL_SITE_CONTENT: SiteContent = {
   slides: normalizeHeroSlides(HERO_SLIDES),
+  rentalBenefits: DEFAULT_RENTAL_BENEFITS,
+  knowLumesa: DEFAULT_KNOW_LUMESA,
   showTrustMetrics: false,
   visibility: DEFAULT_VISIBILITY,
   trustMetrics: TRUST_METRICS,

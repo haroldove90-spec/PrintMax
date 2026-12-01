@@ -52,6 +52,8 @@ import {
 
 // Code-split sections and heavy modals so initial page loads stay fast and lightweight
 const HeroSlider = lazy(() => import('./components/HeroSlider').then((m) => ({ default: m.HeroSlider })));
+const RentalBenefitsSection = lazy(() => import('./components/RentalBenefitsSection').then((m) => ({ default: m.RentalBenefitsSection })));
+const KnowLumesaSection = lazy(() => import('./components/KnowLumesaSection').then((m) => ({ default: m.KnowLumesaSection })));
 const TrustStats = lazy(() => import('./components/TrustStats').then((m) => ({ default: m.TrustStats })));
 const AboutSection = lazy(() => import('./components/AboutSection').then((m) => ({ default: m.AboutSection })));
 const OnlineStoreSection = lazy(() => import('./components/OnlineStoreSection').then((m) => ({ default: m.OnlineStoreSection })));
@@ -301,6 +303,12 @@ export default function App() {
               ...INITIAL_SITE_CONTENT,
               ...cloudContent,
               slides: normalizeHeroSlides(cloudContent.slides),
+              rentalBenefits: cloudContent.rentalBenefits?.items?.length
+                ? cloudContent.rentalBenefits
+                : INITIAL_SITE_CONTENT.rentalBenefits,
+              knowLumesa: cloudContent.knowLumesa?.cards?.length
+                ? cloudContent.knowLumesa
+                : INITIAL_SITE_CONTENT.knowLumesa,
               trustMetrics: cloudContent.trustMetrics && cloudContent.trustMetrics.length > 0 ? cloudContent.trustMetrics : INITIAL_SITE_CONTENT.trustMetrics,
               about: {
                 ...INITIAL_SITE_CONTENT.about,
@@ -1016,103 +1024,37 @@ export default function App() {
         {/* ========================================================= */}
         {activeSection === 'inicio' && (
           <div>
-            {/* Slider Principal con textos dinámicos del CMS */}
-            <HeroSlider 
-              onNavigate={navigateToSection} 
+            {/* 1. Carrusel Principal con 3 diapositivas y swipe móvil */}
+            <HeroSlider
+              onNavigate={navigateToSection}
               slides={siteContent.slides}
               showImages={siteContent.visibility?.showSlideImages ?? true}
             />
 
-            {/* Métricas de Experiencia dinámicas (activables/desactivables desde el CMS) */}
+            {/* 2. Sección: ¿Por qué muchas empresas eligen rentar? */}
+            <RentalBenefitsSection content={siteContent.rentalBenefits} />
+
+            {/* Métricas de Experiencia opcionales (activables/desactivables desde el CMS) */}
             {(siteContent.visibility?.showTrustMetrics ?? siteContent.showTrustMetrics ?? false) && (
               <TrustStats metrics={siteContent.trustMetrics} />
             )}
 
-            {/* Portales Rápidos a las Secciones Separadas (Activable/Desactivable desde CMS) */}
+            {/* 3. Sección: Conoce LUMESA (3 tarjetas blancas sobre fondo azul claro) */}
             {(siteContent.visibility?.showQuickPortals ?? true) && (
-              <section className="py-16 bg-white border-b border-slate-200">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                  <div className="text-center max-w-2xl mx-auto mb-12">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#F27C36] block mb-1">
-                      Plataforma Integral LUMESA
-                    </span>
-                    <h3 className="text-2xl sm:text-3xl font-black text-[#182F4F] tracking-tight">
-                      Explora Nuestras Soluciones Documentales
-                    </h3>
-                    <p className="text-xs sm:text-sm text-[#394B61] mt-2">
-                      Accede de forma directa e independiente a cada área de nuestro catálogo y servicios especializados.
-                    </p>
-                  </div>
+              <KnowLumesaSection
+                content={siteContent.knowLumesa}
+                onNavigate={navigateToSection}
+              />
+            )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Card 1: Tienda en Línea */}
-                    <div 
-                      onClick={() => navigateToSection('tienda')}
-                      className="p-6 rounded-3xl bg-[#182F4F] text-white border border-[#394B61] hover:border-[#F27C36] hover:shadow-2xl transition cursor-pointer group flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="w-12 h-12 rounded-2xl bg-[#000000]/50 border border-[#394B61] flex items-center justify-center mb-4">
-                          <Store className="w-6 h-6 text-[#F27C36]" />
-                        </div>
-                        <h4 className="text-lg font-bold text-white mb-2 group-hover:text-[#F27C36] transition">
-                          Tienda en Línea
-                        </h4>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          Compra tu equipo en línea o solicita una cotización de renta.
-                        </p>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-[#394B61] flex items-center justify-between text-xs font-bold text-[#F27C36]">
-                        <span>Ir a la Tienda</span>
-                        <ArrowRight className="w-4 h-4 text-[#F27C36] group-hover:translate-x-1 transition-transform" />
-                      </div>
-                    </div>
-
-                    {/* Card 2: Renta / Venta */}
-                    <div 
-                      onClick={() => navigateToSection('renta_venta')}
-                      className="p-6 rounded-3xl bg-[#182F4F] text-white border border-[#394B61] hover:border-[#F27C36] hover:shadow-2xl transition cursor-pointer group flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="w-12 h-12 rounded-2xl bg-[#000000]/50 border border-[#394B61] flex items-center justify-center mb-4">
-                          <Printer className="w-6 h-6 text-[#F27C36]" />
-                        </div>
-                        <h4 className="text-lg font-bold text-white mb-2 group-hover:text-[#F27C36] transition">
-                          Renta / Venta
-                        </h4>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          Multifuncionales e impresoras láser para cada tamaño de oficina, en renta o en venta.
-                        </p>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-[#394B61] flex items-center justify-between text-xs font-bold text-[#F27C36]">
-                        <span>Ver Equipos</span>
-                        <ArrowRight className="w-4 h-4 text-[#F27C36] group-hover:translate-x-1 transition-transform" />
-                      </div>
-                    </div>
-
-                    {/* Card 3: Nosotros */}
-                    <div 
-                      onClick={() => navigateToSection('nosotros')}
-                      className="p-6 rounded-3xl bg-[#182F4F] text-white border border-[#394B61] hover:border-[#F27C36] hover:shadow-2xl transition cursor-pointer group flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="w-12 h-12 rounded-2xl bg-[#000000]/50 border border-[#394B61] flex items-center justify-center mb-4">
-                          <Building2 className="w-6 h-6 text-[#F27C36]" />
-                        </div>
-                        <h4 className="text-lg font-bold text-white mb-2 group-hover:text-[#F27C36] transition">
-                          Nosotros
-                        </h4>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          LUMESA: Asesoría personalizada, soporte técnico y soluciones de impresión a tu medida.
-                        </p>
-                      </div>
-                      <div className="mt-6 pt-4 border-t border-[#394B61] flex items-center justify-between text-xs font-bold text-[#F27C36]">
-                        <span>Conocer Más</span>
-                        <ArrowRight className="w-4 h-4 text-[#F27C36] group-hover:translate-x-1 transition-transform" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
+            {/* 4. Sección: Banner Cobertura */}
+            {(siteContent.visibility?.showCoverageMap ?? true) && (
+              <div className="bg-white pt-6 sm:pt-8">
+                <CoverageMapSection
+                  content={siteContent.coverage}
+                  onContact={() => navigateToSection('contacto')}
+                />
+              </div>
             )}
           </div>
         )}

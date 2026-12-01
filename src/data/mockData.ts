@@ -3,57 +3,45 @@ import { HeroSlide, Product } from '../types';
 export const HERO_SLIDES: HeroSlide[] = [
   {
     id: 1,
-    tag: "Renta y venta de equipos de impresión",
-    title: "El equipo de impresión que tu empresa necesita, en renta o en venta",
-    subtitle: "Respaldando el éxito y la productividad de tu empresa con soluciones documentales de vanguardia.",
-    ctaPrimaryText: "Ir a la tienda",
-    ctaPrimaryAction: "tienda",
-    ctaSecondaryText: "Solicitar cotización",
+    tag: "Renta de equipos de impresión",
+    title: "¿Conoces las ventajas de rentar tus equipos de impresión?",
+    highlightText: "rentar",
+    subtitle: "Una alternativa para contar con equipos de impresión en tu empresa, sin realizar una inversión de compra y con mantenimiento y atención durante el periodo de renta.",
+    ctaPrimaryText: "Descubre por qué rentar",
+    ctaPrimaryAction: "#ventajas-renta",
+    ctaSecondaryText: "Contáctanos",
     ctaSecondaryAction: "contacto",
     badgeText: "LUMESA",
-    imageUrl: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1920&q=80",
-    features: [
-      "Renta a tu medida: pago mensual según cuánto imprimes",
-      "Venta de equipos: multifuncionales e impresoras para cada tamaño de oficina",
-      "Servicio técnico: mantenimiento y soporte para tu equipo",
-      "Asesoría personalizada: te ayudamos a elegir entre blanco y negro, color, carta o doble carta"
-    ]
+    imageUrl: "https://mzxmiwvesflacxxerlxl.supabase.co/storage/v1/object/public/slider/0022eabc-23b8-4a15-9e57-b84016386ab9.jpg",
+    features: []
   },
   {
     id: 2,
-    tag: "Hardware y Equipos Kyocera",
-    title: "Equipos de Impresión de Alto Rendimiento",
-    subtitle: "Venta de multifuncionales A3 y A4, tecnología ECOSYS y TASKalfa. Optimiza tu espacio de trabajo con tecnología eficiente y confiable.",
-    ctaPrimaryText: "Ver Catálogo de Equipos",
-    ctaPrimaryAction: "hardware",
-    ctaSecondaryText: "Calculadora de Renta",
+    tag: "Asesoría personalizada",
+    title: "¿Buscas el equipo adecuado para tu empresa?",
+    highlightText: "equipo adecuado",
+    subtitle: "Te orientamos para identificar una opción que se adapte a tu operación, volumen de impresión y presupuesto.",
+    ctaPrimaryText: "Explora nuestros equipos",
+    ctaPrimaryAction: "renta_venta",
+    ctaSecondaryText: "Contáctanos",
     ctaSecondaryAction: "contacto",
-    badgeText: "Tecnología ECOSYS y TASKalfa",
-    imageUrl: "https://images.unsplash.com/photo-1542744094-3a31f272c490?auto=format&fit=crop&w=1920&q=80",
-    features: [
-      "Multifuncionales A3 (hasta 11\" x 17\") y A4 compactos",
-      "Renta 100% deducible de impuestos",
-      "Mantenimiento y tóner original incluidos",
-      "Servicio técnico certificado y soporte directo"
-    ]
+    badgeText: "LUMESA",
+    imageUrl: "https://mzxmiwvesflacxxerlxl.supabase.co/storage/v1/object/public/slider/c732497c-2703-4506-99ef-3046a72c877a.jpg",
+    features: []
   },
   {
     id: 3,
-    tag: "Distribución y Atención Inmediata",
-    title: "Cobertura en San Luis Potosí y Servicio Especializado",
-    subtitle: "Atención rápida, refacciones originales y personal calificado para garantizar la continuidad operativa de tu empresa.",
-    ctaPrimaryText: "Solicitar Asesoría",
-    ctaPrimaryAction: "contacto",
-    ctaSecondaryText: "Ir a la Tienda",
-    ctaSecondaryAction: "tienda",
-    badgeText: "Soporte y Garantía Oficial",
-    imageUrl: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1920&q=80",
-    features: [
-      "Atención directa en San Luis Potosí y opciones para tu zona",
-      "Soporte técnico especializado con técnicos certificados",
-      "Tóner original y consumibles con entrega garantizada",
-      "Pólizas preventivas y correctivas a la medida"
-    ]
+    tag: "Venta de equipos de impresión",
+    title: "Adquiere tu equipo de impresión y hazlo parte de tu empresa.",
+    highlightText: "parte de tu empresa.",
+    subtitle: "Conoce nuestras opciones de impresoras y equipos multifuncionales para comprar y mantenerlos como parte de los recursos de tu negocio.",
+    ctaPrimaryText: "Explora nuestros equipos",
+    ctaPrimaryAction: "renta_venta",
+    ctaSecondaryText: "Contáctanos",
+    ctaSecondaryAction: "contacto",
+    badgeText: "LUMESA",
+    imageUrl: "https://mzxmiwvesflacxxerlxl.supabase.co/storage/v1/object/public/slider/c1ee3487-cf3b-4f84-8ae8-9dd6fea85a80.jpg",
+    features: []
   }
 ];
 
