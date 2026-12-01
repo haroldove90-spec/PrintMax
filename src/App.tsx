@@ -76,23 +76,20 @@ const SectionLoader: React.FC = () => (
 );
 
 export default function App() {
-  // Navigation: SEPARATE INDEPENDENT SECTIONS with reload persistence
+  // Navigation: root URL always lands on public Home ('inicio'); hash deep-links respected for public sections
   const [activeSection, setActiveSection] = useState<AppSection>(() => {
-    const validSections: AppSection[] = [
+    const publicSections: AppSection[] = [
       'inicio', 
       'nosotros', 
       'renta_venta', 
       'hardware', 
       'software', 
       'tienda', 
-      'contacto',
-      'admin'
+      'contacto'
     ];
     try {
       const hash = window.location.hash.replace('#', '') as AppSection;
-      if (validSections.includes(hash)) return hash;
-      const saved = localStorage.getItem('lumesa_active_section') as AppSection;
-      if (saved && validSections.includes(saved)) return saved;
+      if (publicSections.includes(hash)) return hash;
     } catch {}
     return 'inicio';
   });
@@ -197,6 +194,7 @@ export default function App() {
   });
 
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
+  const currentUserRef = useRef<AdminUser | null>(null);
   const [, setAdminSessionToken] = useState<string | null>(null);
 
   const [contactLeads, setContactLeads] = useState<ContactLead[]>(() => {
@@ -275,81 +273,62 @@ export default function App() {
         if (!isMounted) return;
 
         if (cloudContent) {
-          // Check local timestamp
-          let localTs = 0;
-          let localParsed: SiteContent | null = null;
-          try {
-            const rawLocal = localStorage.getItem('lumesa_site_content');
-            if (rawLocal) {
-              localParsed = JSON.parse(rawLocal);
-              localTs = Number(localParsed?._lastUpdated || 0);
-            }
-          } catch {}
-
           const cloudTs = Number((cloudContent as any)._lastUpdated || 0);
-
-          // If local has newer modifications, do NOT overwrite them! Instead, sync local UP to Supabase.
-          if (localTs > cloudTs && localTs > 0 && localParsed) {
-            console.log('Local CMS content is newer than cloud. Pushing local to Supabase...');
-            saveSiteContentToSupabase(localParsed).catch(console.warn);
-          } else {
-            // Cloud has newer or equal content: merge carefully into state and localStorage
-            const mergedVisibility = {
-              ...INITIAL_SITE_CONTENT.visibility,
-              ...(cloudContent.visibility || {}),
-              showTrustMetrics: cloudContent.showTrustMetrics ?? cloudContent.visibility?.showTrustMetrics ?? false
-            };
-            const updatedContent: SiteContent = {
-              ...INITIAL_SITE_CONTENT,
-              ...cloudContent,
-              slides: normalizeHeroSlides(cloudContent.slides),
-              rentalBenefits: cloudContent.rentalBenefits?.items?.length
-                ? cloudContent.rentalBenefits
-                : INITIAL_SITE_CONTENT.rentalBenefits,
-              knowLumesa: cloudContent.knowLumesa?.cards?.length
-                ? cloudContent.knowLumesa
-                : INITIAL_SITE_CONTENT.knowLumesa,
-              trustMetrics: cloudContent.trustMetrics && cloudContent.trustMetrics.length > 0 ? cloudContent.trustMetrics : INITIAL_SITE_CONTENT.trustMetrics,
-              about: {
-                ...INITIAL_SITE_CONTENT.about,
-                ...(cloudContent.about || {})
-              },
-              coverage: {
-                ...INITIAL_SITE_CONTENT.coverage,
-                ...(cloudContent.coverage || {})
-              },
-              hardwareSection: {
-                ...INITIAL_SITE_CONTENT.hardwareSection,
-                ...(cloudContent.hardwareSection || {})
-              },
-              softwareSection: {
-                ...INITIAL_SITE_CONTENT.softwareSection,
-                ...(cloudContent.softwareSection || {})
-              },
-              whatsappButton: {
-                ...INITIAL_SITE_CONTENT.whatsappButton,
-                ...(cloudContent.whatsappButton || {})
-              },
-              contact: {
-                ...INITIAL_SITE_CONTENT.contact,
-                ...(cloudContent.contact || {})
-              },
-              footer: {
-                ...INITIAL_SITE_CONTENT.footer,
-                ...(cloudContent.footer || {})
-              } as FooterConfig,
-              storeCategories: cloudContent.storeCategories || INITIAL_SITE_CONTENT.storeCategories,
-              paymentConfig: cloudContent.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig,
-              coupons: cloudContent.coupons || INITIAL_SITE_CONTENT.coupons,
-              showTrustMetrics: mergedVisibility.showTrustMetrics,
-              visibility: mergedVisibility,
-              _lastUpdated: cloudTs || Date.now()
-            };
-            setSiteContent(updatedContent);
-            try {
-              localStorage.setItem('lumesa_site_content', JSON.stringify(updatedContent));
-            } catch {}
-          }
+          const mergedVisibility = {
+            ...INITIAL_SITE_CONTENT.visibility,
+            ...(cloudContent.visibility || {}),
+            showTrustMetrics: cloudContent.showTrustMetrics ?? cloudContent.visibility?.showTrustMetrics ?? false
+          };
+          const updatedContent: SiteContent = {
+            ...INITIAL_SITE_CONTENT,
+            ...cloudContent,
+            slides: normalizeHeroSlides(cloudContent.slides),
+            rentalBenefits: cloudContent.rentalBenefits?.items?.length
+              ? cloudContent.rentalBenefits
+              : INITIAL_SITE_CONTENT.rentalBenefits,
+            knowLumesa: cloudContent.knowLumesa?.cards?.length
+              ? cloudContent.knowLumesa
+              : INITIAL_SITE_CONTENT.knowLumesa,
+            trustMetrics: cloudContent.trustMetrics && cloudContent.trustMetrics.length > 0 ? cloudContent.trustMetrics : INITIAL_SITE_CONTENT.trustMetrics,
+            about: {
+              ...INITIAL_SITE_CONTENT.about,
+              ...(cloudContent.about || {})
+            },
+            coverage: {
+              ...INITIAL_SITE_CONTENT.coverage,
+              ...(cloudContent.coverage || {})
+            },
+            hardwareSection: {
+              ...INITIAL_SITE_CONTENT.hardwareSection,
+              ...(cloudContent.hardwareSection || {})
+            },
+            softwareSection: {
+              ...INITIAL_SITE_CONTENT.softwareSection,
+              ...(cloudContent.softwareSection || {})
+            },
+            whatsappButton: {
+              ...INITIAL_SITE_CONTENT.whatsappButton,
+              ...(cloudContent.whatsappButton || {})
+            },
+            contact: {
+              ...INITIAL_SITE_CONTENT.contact,
+              ...(cloudContent.contact || {})
+            },
+            footer: {
+              ...INITIAL_SITE_CONTENT.footer,
+              ...(cloudContent.footer || {})
+            } as FooterConfig,
+            storeCategories: cloudContent.storeCategories || INITIAL_SITE_CONTENT.storeCategories,
+            paymentConfig: cloudContent.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig,
+            coupons: cloudContent.coupons || INITIAL_SITE_CONTENT.coupons,
+            showTrustMetrics: mergedVisibility.showTrustMetrics,
+            visibility: mergedVisibility,
+            _lastUpdated: cloudTs || Date.now()
+          };
+          setSiteContent(updatedContent);
+          try {
+            localStorage.setItem('lumesa_site_content', JSON.stringify(updatedContent));
+          } catch {}
         }
         if (cloudProducts !== null) {
           const cleanedCloudProducts = cloudProducts.filter(
@@ -546,6 +525,13 @@ export default function App() {
   };
 
   useEffect(() => {
+    currentUserRef.current = currentUser;
+    if (currentUser && isAdminLoginOpen) {
+      setIsAdminLoginOpen(false);
+    }
+  }, [currentUser, isAdminLoginOpen]);
+
+  useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '') as AppSection;
       const validSections: AppSection[] = [
@@ -559,7 +545,7 @@ export default function App() {
         'admin'
       ];
       if (validSections.includes(hash)) {
-        if (hash === 'admin' && !currentUser) {
+        if (hash === 'admin' && !currentUserRef.current) {
           setIsAdminLoginOpen(true);
           return;
         }
@@ -568,7 +554,7 @@ export default function App() {
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [currentUser]);
+  }, []);
 
   // Handle return from Mercado Pago Checkout Pro (?mp_return=success|pending|failure&order_id=...&payment_id=...)
   const [mpReturnBanner, setMpReturnBanner] = useState<{
@@ -1160,11 +1146,14 @@ export default function App() {
             <AdminDashboard
               currentUser={currentUser}
               onLogout={() => {
+                currentUserRef.current = null;
                 setCurrentUser(null);
+                setAdminSessionToken(null);
+                setIsAdminLoginOpen(false);
                 setActiveSection('inicio');
                 window.location.hash = 'inicio';
               }}
-              onExitToPublicSite={() => navigateToSection('tienda')}
+              onExitToPublicSite={() => navigateToSection('inicio')}
               products={products}
               onSaveProduct={handleSaveProduct}
               onDeleteProduct={handleDeleteProduct}
@@ -1298,7 +1287,7 @@ export default function App() {
         )}
 
         {/* Admin Specific Modals */}
-        {isAdminLoginOpen && (
+        {isAdminLoginOpen && !currentUser && (
           <AdminLoginModal
             isOpen={isAdminLoginOpen}
             onClose={() => {
@@ -1308,11 +1297,15 @@ export default function App() {
             currentUser={currentUser}
             initialRole={pendingAdminRole}
             onLogin={(user, token) => {
+              currentUserRef.current = user;
               setCurrentUser(user);
               setAdminSessionToken(token || null);
               setPendingAdminRole(undefined);
+              setIsAdminLoginOpen(false);
               setActiveSection('admin');
-              window.location.hash = 'admin';
+              if (window.location.hash !== '#admin') {
+                window.location.hash = 'admin';
+              }
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />

@@ -229,6 +229,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }));
   const [cmsSaveNotice, setCmsSaveNotice] = useState(false);
   const [cmsSaving, setCmsSaving] = useState(false);
+
+  React.useEffect(() => {
+    if (cmsSaving) return;
+    setEditableContent({
+      ...siteContent,
+      slides: normalizeHeroSlides(siteContent?.slides)
+    });
+  }, [siteContent._lastUpdated]);
   const [cmsSaveError, setCmsSaveError] = useState<string | null>(null);
   const [activeSlideEditor, setActiveSlideEditor] = useState<number>(0);
   const [uploadingSlideImage, setUploadingSlideImage] = useState(false);

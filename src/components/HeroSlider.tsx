@@ -40,7 +40,9 @@ function renderHighlightedTitle(title: string, highlightText?: string): React.Re
       return (
         <>
           {before}
-          <span className="text-[#F47B35]">{matched}</span>
+          <span className="text-[#F47B35]" style={{ color: '#F47B35' }}>
+            {matched}
+          </span>
           {after}
         </>
       );
