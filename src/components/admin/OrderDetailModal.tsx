@@ -63,7 +63,10 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   const getWhatsAppUpdateLink = () => {
     const statusTextMap: Record<OrderStatus, string> = {
-      pendiente: 'está pendiente de pago.',
+      pendiente:
+        order.paymentMethod === 'contra_entrega'
+          ? 'ha sido registrado con modalidad de pago contra entrega.'
+          : 'está pendiente de pago.',
       confirmado: 'ha sido confirmado.',
       en_proceso: 'está siendo preparado en nuestro almacén de San Luis Potosí.',
       enviado: `ha sido enviado con número de guía: ${tracking || 'Por asignar'}.`,
@@ -160,16 +163,24 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
               <div className="sm:col-span-2 pt-1 flex flex-wrap items-center gap-2">
                 <span className="text-neutral-500">Método de Pago:</span>
-                <span className="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-700 text-blue-300 font-bold uppercase text-[10px]">
-                  {order.paymentMethod === 'mercadopago'
-                    ? 'Mercado Pago'
-                    : order.paymentMethod === 'spei'
-                      ? 'Transferencia SPEI'
-                      : order.paymentMethod === 'tarjeta'
-                        ? 'Tarjeta'
-                        : order.paymentMethod === 'paypal'
-                          ? 'PayPal'
-                          : 'Orden de Compra / Crédito'}
+                <span
+                  className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] border ${
+                    order.paymentMethod === 'contra_entrega'
+                      ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                      : 'bg-neutral-950 border-neutral-700 text-blue-300'
+                  }`}
+                >
+                  {order.paymentMethod === 'contra_entrega'
+                    ? 'Pago contra entrega'
+                    : order.paymentMethod === 'mercadopago'
+                      ? 'Mercado Pago'
+                      : order.paymentMethod === 'spei'
+                        ? 'Transferencia SPEI'
+                        : order.paymentMethod === 'tarjeta'
+                          ? 'Tarjeta'
+                          : order.paymentMethod === 'paypal'
+                            ? 'PayPal'
+                            : 'Orden de Compra / Crédito'}
                 </span>
                 {order.mpPaymentId && (
                   <span className="px-2 py-0.5 rounded bg-[#009EE3]/15 border border-[#009EE3]/40 text-[#5CC8FF] font-mono font-bold text-[10px]">

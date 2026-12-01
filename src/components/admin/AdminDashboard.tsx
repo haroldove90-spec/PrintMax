@@ -798,9 +798,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     order: 10
   });
 
-  const [paymentConfigState, setPaymentConfigState] = useState<PaymentConfig>(
-    siteContent.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig!
+  const mergePaymentConfig = (cfg?: PaymentConfig): PaymentConfig => ({
+    ...INITIAL_SITE_CONTENT.paymentConfig!,
+    ...(cfg || {}),
+    cashOnDelivery: {
+      ...INITIAL_SITE_CONTENT.paymentConfig!.cashOnDelivery!,
+      ...(cfg?.cashOnDelivery || {})
+    }
+  });
+
+  const [paymentConfigState, setPaymentConfigState] = useState<PaymentConfig>(() =>
+    mergePaymentConfig(siteContent.paymentConfig)
   );
+
+  React.useEffect(() => {
+    if (siteContent.paymentConfig) {
+      setPaymentConfigState(mergePaymentConfig(siteContent.paymentConfig));
+    }
+  }, [siteContent.paymentConfig]);
   const [mpServerStatus, setMpServerStatus] = useState<{
     loading: boolean;
     configured: boolean;
@@ -847,6 +862,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   React.useEffect(() => {
     if (activeTab === 'pagos') {
       fetchMpServerStatus();
+    } else if (activeTab === 'pedidos' || activeTab === 'resumen') {
+      onRefreshOrders?.();
+    } else if (activeTab === 'leads') {
+      onRefreshLeads?.();
     }
   }, [activeTab, fetchMpServerStatus]);
 
@@ -2283,6 +2302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="w-full text-xs bg-neutral-900 text-white px-3 py-2 rounded-xl border border-neutral-800 focus:outline-none focus:border-blue-500"
                 >
                   <option value="todos">Todos los Métodos</option>
+                  <option value="contra_entrega">Pago contra entrega</option>
                   <option value="mercadopago">Mercado Pago</option>
                   <option value="spei">Transferencia SPEI</option>
                   <option value="tarjeta">Tarjeta</option>
@@ -2336,21 +2356,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td className="py-3 px-4">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
-                              order.paymentMethod === 'mercadopago'
-                                ? 'bg-sky-950 text-sky-300 border-sky-800'
-                                : order.paymentMethod === 'paypal'
-                                  ? 'bg-indigo-950 text-indigo-300 border-indigo-800'
-                                  : 'bg-neutral-900 text-neutral-300 border border-neutral-800'
+                              order.paymentMethod === 'contra_entrega'
+                                ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                : order.paymentMethod === 'mercadopago'
+                                  ? 'bg-sky-950 text-sky-300 border-sky-800'
+                                  : order.paymentMethod === 'paypal'
+                                    ? 'bg-indigo-950 text-indigo-300 border-indigo-800'
+                                    : 'bg-neutral-900 text-neutral-300 border border-neutral-800'
                             }`}>
-                              {order.paymentMethod === 'mercadopago'
-                                ? 'Mercado Pago'
-                                : order.paymentMethod === 'spei'
-                                  ? 'SPEI'
-                                  : order.paymentMethod === 'tarjeta'
-                                    ? 'Tarjeta'
-                                    : order.paymentMethod === 'paypal'
-                                      ? 'PayPal'
-                                      : 'Crédito'}
+                              {order.paymentMethod === 'contra_entrega'
+                                ? 'Contra Entrega'
+                                : order.paymentMethod === 'mercadopago'
+                                  ? 'Mercado Pago'
+                                  : order.paymentMethod === 'spei'
+                                    ? 'SPEI'
+                                    : order.paymentMethod === 'tarjeta'
+                                      ? 'Tarjeta'
+                                      : order.paymentMethod === 'paypal'
+                                        ? 'PayPal'
+                                        : 'Crédito'}
                             </span>
                           </td>
 
@@ -2872,6 +2896,61 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       />
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Card 2B: Pago Contra Entrega (Ideal para compras locales y pruebas) */}
+              <div className="p-6 rounded-3xl bg-neutral-950 border border-neutral-800 shadow-xl space-y-4">
+                <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                      <Truck className="w-5 h-5 text-emerald-400" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Pago contra entrega</h3>
+                      <p className="text-[11px] text-neutral-400">El cliente paga al recibir su pedido (útil para entregas locales y compras de prueba)</p>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <span className="text-xs text-neutral-400">
+                      {paymentConfigState.cashOnDelivery?.enabled !== false ? 'Habilitado' : 'Deshabilitado'}
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={paymentConfigState.cashOnDelivery?.enabled !== false}
+                      onChange={(e) => setPaymentConfigState({
+                        ...paymentConfigState,
+                        cashOnDelivery: {
+                          ...paymentConfigState.cashOnDelivery,
+                          enabled: e.target.checked
+                        }
+                      })}
+                      className="w-4 h-4 text-emerald-500 rounded"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="block text-neutral-400 mb-1">Instrucciones visibles en Checkout:</label>
+                    <textarea
+                      rows={3}
+                      placeholder="Paga en efectivo, transferencia o terminal bancaria al momento de recibir tu equipo o consumible."
+                      value={paymentConfigState.cashOnDelivery?.instructions || ''}
+                      onChange={(e) => setPaymentConfigState({
+                        ...paymentConfigState,
+                        cashOnDelivery: {
+                          enabled: paymentConfigState.cashOnDelivery?.enabled !== false,
+                          instructions: e.target.value
+                        }
+                      })}
+                      className="w-full bg-neutral-900 text-white px-3 py-2.5 rounded-xl border border-neutral-800 focus:border-emerald-500 resize-none"
+                    />
+                  </div>
+                  <p className="text-[11px] text-emerald-400/90">
+                    Cuando está activo, los clientes pueden completar pedidos sin necesidad de pasarela bancaria y darles seguimiento completo desde «Mi Cuenta».
+                  </p>
                 </div>
               </div>
 

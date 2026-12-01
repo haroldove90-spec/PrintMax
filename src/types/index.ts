@@ -104,7 +104,7 @@ export interface OrderDetails {
   city: string;
   state: string;
   postalCode: string;
-  paymentMethod: 'spei' | 'tarjeta' | 'paypal' | 'credito-empresarial' | 'mercadopago' | string;
+  paymentMethod: 'contra_entrega' | 'spei' | 'tarjeta' | 'paypal' | 'credito-empresarial' | 'mercadopago' | string;
   items: CartItem[];
   subtotal: number;
   tax: number;
@@ -173,6 +173,10 @@ export interface PaymentConfig {
     clabe: string;
     accountNumber?: string;
     rfc: string;
+  };
+  cashOnDelivery?: {
+    enabled: boolean;
+    instructions?: string;
   };
   shippingConfig: {
     freeShippingThreshold: number;

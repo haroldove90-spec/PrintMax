@@ -1,15 +1,74 @@
-import React, { useState } from 'react';
-import { Download, Smartphone, X, CheckCircle, Share } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Download, X, CheckCircle, Share } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
   variant?: 'header' | 'banner' | 'floating';
 }
 
+const PWA_BANNER_SESSION_KEY = 'lumesa_pwa_floating_banner_shown_v1';
+const PWA_BANNER_WINDOW_TOKEN = '__LUMESA_PWA_BANNER_SHOWN__';
+const FLOATING_BANNER_DURATION_MS = 90 * 1000; // 1.5 minutos (auto-desactivación)
+
+let floatingBannerShownInMemory = false;
+
+function hasShownFloatingBannerThisSession(): boolean {
+  if (floatingBannerShownInMemory) return true;
+  try {
+    if (sessionStorage.getItem(PWA_BANNER_SESSION_KEY) === 'true') {
+      floatingBannerShownInMemory = true;
+      return true;
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+  try {
+    if (typeof window !== 'undefined' && window.name.includes(PWA_BANNER_WINDOW_TOKEN)) {
+      floatingBannerShownInMemory = true;
+      return true;
+    }
+  } catch {
+    // Ignore window.name issues
+  }
+  return false;
+}
+
+function markFloatingBannerShownThisSession(): void {
+  floatingBannerShownInMemory = true;
+  try {
+    sessionStorage.setItem(PWA_BANNER_SESSION_KEY, 'true');
+  } catch {
+    // Ignore storage errors
+  }
+  try {
+    if (typeof window !== 'undefined' && !window.name.includes(PWA_BANNER_WINDOW_TOKEN)) {
+      window.name = `${window.name}${PWA_BANNER_WINDOW_TOKEN}`;
+    }
+  } catch {
+    // Ignore window.name issues
+  }
+}
+
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'header' }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [showInstallBanner, setShowInstallBanner] = useState(true);
+  const [showInstallBanner, setShowInstallBanner] = useState<boolean>(() => {
+    if (variant !== 'floating') return false;
+    return !hasShownFloatingBannerThisSession();
+  });
+
+  useEffect(() => {
+    if (variant !== 'floating' || !showInstallBanner || isInstalled) return;
+
+    markFloatingBannerShownThisSession();
+    const autoHideTimer = setTimeout(() => {
+      setShowInstallBanner(false);
+    }, FLOATING_BANNER_DURATION_MS);
+
+    return () => {
+      clearTimeout(autoHideTimer);
+    };
+  }, [variant, showInstallBanner, isInstalled]);
 
   // If already running as an installed PWA, hide install triggers
   if (isInstalled) {
@@ -18,6 +77,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
 
   // Handle click: if browser provides prompt, call it; if iOS, show step-by-step; otherwise show PWA info modal
   const handleAction = async () => {
+    if (variant === 'floating') {
+      markFloatingBannerShownThisSession();
+      setShowInstallBanner(false);
+    }
     if (isInstallable) {
       await install();
     } else if (isIOS) {
@@ -25,6 +88,11 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
     } else {
       setShowIOSGuide(true);
     }
+  };
+
+  const handleDismissBanner = () => {
+    markFloatingBannerShownThisSession();
+    setShowInstallBanner(false);
   };
 
   return (
@@ -54,14 +122,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             </div>
             <div className="flex items-center space-x-1 shrink-0">
               <button
+                type="button"
                 onClick={handleAction}
-                className="px-2.5 py-1.5 rounded-lg bg-[#F27C36] hover:bg-[#d96624] text-white text-xs font-bold transition"
+                className="px-2.5 py-1.5 rounded-lg bg-[#F27C36] hover:bg-[#d96624] text-white text-xs font-bold transition cursor-pointer"
               >
                 Instalar
               </button>
               <button
-                onClick={() => setShowInstallBanner(false)}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-600 transition"
+                type="button"
+                onClick={handleDismissBanner}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-600 transition cursor-pointer"
                 aria-label="Cerrar aviso de instalación"
               >
                 <X className="w-3.5 h-3.5" />

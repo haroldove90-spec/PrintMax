@@ -65,6 +65,30 @@ function getStepIndex(status: OrderStatus): number {
   return idx >= 0 ? idx : 0;
 }
 
+function formatOrderFolio(orderId: string): string {
+  const clean = String(orderId || '').trim().replace(/^#+/, '');
+  return clean ? `#${clean}` : '#LUMESA';
+}
+
+function formatPaymentMethodLabel(method: string): string {
+  switch ((method || '').toLowerCase()) {
+    case 'contra_entrega':
+      return 'Pago contra entrega';
+    case 'mercadopago':
+      return 'Mercado Pago';
+    case 'spei':
+      return 'Transferencia SPEI';
+    case 'tarjeta':
+      return 'Tarjeta';
+    case 'paypal':
+      return 'PayPal';
+    case 'credito-empresarial':
+      return 'Orden de Compra / Crédito';
+    default:
+      return method || 'Por definir';
+  }
+}
+
 function getStatusBadge(status: OrderStatus) {
   switch (status) {
     case 'confirmado':
@@ -482,8 +506,9 @@ export const CustomerAccountSection: React.FC<CustomerAccountSectionProps> = ({
                   const BadgeIcon = badge.icon;
                   const stepIdx = getStepIndex(order.status);
                   const cleanPhone = formatWhatsAppPhone(whatsappPhone);
+                  const folioDisplay = formatOrderFolio(order.orderId);
                   const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
-                    `Hola LUMESA, quiero consultar el seguimiento de mi pedido #${order.orderId}.`
+                    `Hola LUMESA, quiero consultar el seguimiento de mi pedido ${folioDisplay}.`
                   )}`;
 
                   return (
@@ -496,7 +521,7 @@ export const CustomerAccountSection: React.FC<CustomerAccountSectionProps> = ({
                         <div>
                           <div className="flex flex-wrap items-center gap-2.5">
                             <span className="text-base font-extrabold text-[#0B2344] font-mono">
-                              #{order.orderId}
+                              {folioDisplay}
                             </span>
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${badge.classes}`}
@@ -506,7 +531,10 @@ export const CustomerAccountSection: React.FC<CustomerAccountSectionProps> = ({
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 mt-1">
-                            Fecha: {order.date} · Pago: <span className="uppercase font-semibold">{order.paymentMethod}</span>
+                            Fecha: {order.date} · Pago:{' '}
+                            <span className="font-semibold text-[#0B2344]">
+                              {formatPaymentMethodLabel(order.paymentMethod)}
+                            </span>
                           </p>
                         </div>
                         <div className="text-left sm:text-right">

@@ -22,7 +22,8 @@ import {
   Minus,
   Calendar,
   Sparkles,
-  Tag
+  Tag,
+  Truck
 } from 'lucide-react';
 import { CartItem, OrderDetails, PaymentConfig, DiscountCoupon, CustomerProfile } from '../types';
 import {
@@ -39,7 +40,8 @@ interface CheckoutModalProps {
   onUpdateQuantity?: (productId: string, quantity: number, acquisitionType: 'compra' | 'renta') => void;
   onRemoveItem?: (productId: string, acquisitionType: 'compra' | 'renta') => void;
   onClearCart: () => void;
-  onOrderCreated?: (order: OrderDetails) => void;
+  onOrderCreated?: (order: OrderDetails) => Promise<boolean> | boolean | void;
+  onViewMyOrders?: () => void;
   paymentConfig?: PaymentConfig;
   coupons?: DiscountCoupon[];
   whatsappPhone?: string;
@@ -49,7 +51,7 @@ interface CheckoutModalProps {
 }
 
 type CheckoutStage = 'datos' | 'resumen' | 'pago' | 'confirmacion';
-type PaymentMethodKey = 'tarjeta' | 'paypal' | 'mercadopago' | 'spei';
+type PaymentMethodKey = 'contra_entrega' | 'tarjeta' | 'paypal' | 'mercadopago' | 'spei';
 
 const TAX_REGIMES = [
   '601 - General de Ley Personas Morales',
@@ -84,6 +86,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onRemoveItem,
   onClearCart,
   onOrderCreated,
+  onViewMyOrders,
   paymentConfig,
   coupons = [],
   whatsappPhone,
@@ -133,10 +136,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     billingEmail: ''
   });
 
-  // 05.4.5 Método de pago (Mercado Pago Checkout Pro + Transferencia SPEI + Tarjeta/PayPal)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodKey>(
-    paymentConfig?.mercadoPago?.enabled !== false ? 'mercadopago' : 'spei'
-  );
+  // 05.4.5 Método de pago (Pago contra entrega + Mercado Pago + SPEI + Tarjeta/PayPal)
+  const codEnabled = paymentConfig?.cashOnDelivery?.enabled !== false;
+  const resolveDefaultPaymentMethod = (): PaymentMethodKey => {
+    if (codEnabled) return 'contra_entrega';
+    if (paymentConfig?.mercadoPago?.enabled !== false) return 'mercadopago';
+    if (paymentConfig?.bankTransfer?.enabled !== false) return 'spei';
+    return 'tarjeta';
+  };
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodKey>(resolveDefaultPaymentMethod);
   const [cardData, setCardData] = useState({
     number: '',
     holder: '',
@@ -160,7 +168,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderDetails | null>(null);
 
-  // Reset checkout flow ONLY when modal is opened (never when coupon/payment props update mid-checkout)
+  // Reset checkout flow cleanly when modal opens or active customer changes
   useEffect(() => {
     if (isOpen) {
       setStage('datos');
@@ -171,7 +179,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setCouponError('');
       setMpError(null);
       setMpCheckoutUrl(null);
-      setPaymentMethod(paymentConfig?.mercadoPago?.enabled !== false ? 'mercadopago' : 'spei');
+      setCardData({ number: '', holder: '', expiry: '', cvv: '' });
+      setPaymentMethod(
+        paymentConfig?.cashOnDelivery?.enabled !== false
+          ? 'contra_entrega'
+          : paymentConfig?.mercadoPago?.enabled !== false
+            ? 'mercadopago'
+            : paymentConfig?.bankTransfer?.enabled !== false
+              ? 'spei'
+              : 'tarjeta'
+      );
 
       if (customer) {
         setContactData({
@@ -179,13 +196,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           email: customer.email || '',
           phone: customer.phone || ''
         });
-        setShippingData((prev) => ({
-          ...prev,
-          street: customer.address || prev.street,
-          postalCode: customer.postalCode || prev.postalCode,
-          city: customer.city || prev.city || 'San Luis Potosí',
-          state: customer.state || prev.state || 'San Luis Potosí'
-        }));
+        setShippingData({
+          street: customer.address || '',
+          extNumber: '',
+          intNumber: '',
+          neighborhood: '',
+          postalCode: customer.postalCode || '',
+          city: customer.city || 'San Luis Potosí',
+          state: customer.state || 'San Luis Potosí',
+          references: ''
+        });
         const hasBilling = Boolean(customer.rfc && customer.rfc.trim());
         setNeedsInvoice(hasBilling);
         setInvoiceData({
@@ -197,9 +217,37 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           billingPhone: customer.phone || '',
           billingEmail: customer.email || ''
         });
+      } else {
+        setContactData({ fullName: '', email: '', phone: '' });
+        setShippingData({
+          street: '',
+          extNumber: '',
+          intNumber: '',
+          neighborhood: '',
+          postalCode: '',
+          city: 'San Luis Potosí',
+          state: 'San Luis Potosí',
+          references: ''
+        });
+        setNeedsInvoice(false);
+        setInvoiceData({
+          rfc: '',
+          razonSocial: '',
+          taxRegime: '',
+          cfdiUse: '',
+          billingName: '',
+          billingPhone: '',
+          billingEmail: ''
+        });
       }
     }
-  }, [isOpen, paymentConfig?.mercadoPago?.enabled, customer]);
+  }, [
+    isOpen,
+    paymentConfig?.cashOnDelivery?.enabled,
+    paymentConfig?.mercadoPago?.enabled,
+    paymentConfig?.bankTransfer?.enabled,
+    customer?.id
+  ]);
 
   // Check Mercado Pago server readiness when entering the payment stage
   useEffect(() => {
@@ -593,12 +641,20 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           mpStatus: 'preference_created'
         };
 
+        const savedOk = await onOrderCreated?.(orderWithMp);
+        if (savedOk === false) {
+          setIsSubmitting(false);
+          setMpError(
+            'No se pudo registrar tu pedido en la base de datos. Verifica tu conexión e intenta nuevamente.'
+          );
+          return;
+        }
+
         setMpCheckoutUrl(prefData.checkoutUrl);
         setConfirmedOrder(orderWithMp);
         setIsSubmitting(false);
         setStage('confirmacion');
         onClearCart();
-        onOrderCreated?.(orderWithMp);
 
         // Redirect cleanly outside iframe; inside iframe the confirmation screen displays the 1-click Mercado Pago link
         if (window.self === window.top) {
@@ -614,14 +670,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
     }
 
-    // Standard order registration (SPEI / Tarjeta / PayPal / Mercado Pago pending server token)
-    setTimeout(() => {
+    // Standard order registration (Pago contra entrega / SPEI / Tarjeta / PayPal) — await real Supabase save
+    try {
+      const savedOk = await onOrderCreated?.(baseOrder);
+      if (savedOk === false) {
+        setIsSubmitting(false);
+        setMpError(
+          'No se pudo guardar tu pedido en Supabase. Revisa tu conexión e intenta nuevamente.'
+        );
+        return;
+      }
       setConfirmedOrder(baseOrder);
       setIsSubmitting(false);
       setStage('confirmacion');
       onClearCart();
-      onOrderCreated?.(baseOrder);
-    }, 500);
+    } catch {
+      setIsSubmitting(false);
+      setMpError('Ocurrió un error al registrar tu pedido. Intenta nuevamente.');
+    }
   };
 
   const handleBackToCartClick = () => {
@@ -1794,6 +1860,42 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </h4>
 
                   <div className="space-y-2.5">
+                    {/* Pago contra entrega */}
+                    {paymentConfig?.cashOnDelivery?.enabled !== false && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('contra_entrega');
+                          setErrors({});
+                          setMpError(null);
+                        }}
+                        className={`w-full px-4 py-3 rounded-xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                          paymentMethod === 'contra_entrega'
+                            ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'contra_entrega' ? 'border-emerald-600' : 'border-slate-400'
+                            }`}
+                          >
+                            {paymentMethod === 'contra_entrega' && (
+                              <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                            )}
+                          </span>
+                          <Truck className="w-5 h-5 text-emerald-700 shrink-0" />
+                          <span className="text-xs sm:text-sm font-bold text-[#102540]">
+                            Pago contra entrega
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-extrabold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-md shrink-0">
+                          Paga al recibir
+                        </span>
+                      </button>
+                    )}
+
                     {/* Tarjeta de crédito o débito */}
                     <button
                       type="button"
@@ -2172,6 +2274,20 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         </div>
                       )}
                     </div>
+                  ) : paymentMethod === 'contra_entrega' ? (
+                    <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5 text-xs">
+                      <div className="font-extrabold text-[#102540] text-sm flex items-center gap-2">
+                        <Truck className="w-4 h-4 text-emerald-700 shrink-0" />
+                        <span>Pago contra entrega (Sin pago anticipado en línea)</span>
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">
+                        {paymentConfig?.cashOnDelivery?.instructions ||
+                          'Paga en efectivo, transferencia o terminal bancaria al momento de recibir tu equipo o consumible.'}
+                      </p>
+                      <p className="text-[11px] text-emerald-800 font-semibold">
+                        Tu pedido se registrará de inmediato con número de folio y podrás dar seguimiento en tiempo real desde «Mi Cuenta».
+                      </p>
+                    </div>
                   ) : (
                     <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 text-xs text-slate-600">
                       Al continuar, registraremos tu pedido con{' '}
@@ -2179,6 +2295,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         {paymentMethod === 'paypal' ? 'PayPal' : 'Transferencia bancaria'}
                       </strong>{' '}
                       pendiente de verificación de pago.
+                    </div>
+                  )}
+
+                  {mpError && paymentMethod !== 'mercadopago' && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2"
+                    >
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                      <span>{mpError}</span>
                     </div>
                   )}
                 </div>
@@ -2331,39 +2457,58 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </div>
             </div>
 
-            {/* Email Confirmation Pending Payment Verification Notice */}
+            {/* Order Confirmation Notice */}
             <div className="p-4 rounded-2xl bg-[#EEF5FF] border border-blue-100 flex items-center justify-center gap-3.5 text-left">
               <div className="w-10 h-10 rounded-xl bg-white border border-blue-200/80 flex items-center justify-center text-[#102540] shrink-0">
-                <Mail className="w-5 h-5" />
+                {confirmedOrder.paymentMethod === 'contra_entrega' ? (
+                  <Truck className="w-5 h-5 text-emerald-600" />
+                ) : (
+                  <Mail className="w-5 h-5" />
+                )}
               </div>
               <div>
                 <div className="text-sm font-extrabold text-[#102540]">
-                  Te enviaremos un correo electrónico
+                  {confirmedOrder.paymentMethod === 'contra_entrega'
+                    ? 'Pedido registrado con Pago contra entrega'
+                    : 'Te enviaremos un correo electrónico'}
                 </div>
                 <div className="text-xs sm:text-sm text-slate-600">
-                  cuando tu pago haya sido confirmado.
+                  {confirmedOrder.paymentMethod === 'contra_entrega'
+                    ? 'Pagarás al momento de recibir tu pedido. Puedes revisar el avance y guía de entrega en «Mi Cuenta».'
+                    : 'cuando tu pago haya sido confirmado.'}
                 </div>
               </div>
             </div>
 
-            {/* Continue Shopping & WhatsApp Order Confirmation CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            {/* Continue Shopping, My Orders & WhatsApp Order Confirmation CTAs */}
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 pt-1">
+              {onViewMyOrders && (
+                <button
+                  type="button"
+                  onClick={onViewMyOrders}
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#102540] hover:bg-[#193860] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                >
+                  <ShoppingCart className="w-4 h-4 text-[#F27C36]" />
+                  <span>Ver mis pedidos</span>
+                </button>
+              )}
+
               <a
                 href={`https://wa.me/${formatWhatsAppPhone(whatsappPhone)}?text=${encodeURIComponent(
-                  `Hola LUMESA, acabo de registrar mi pedido ${confirmedOrder.orderId} a nombre de ${confirmedOrder.customerName} por un total de ${formatCurrencyMXN(confirmedOrder.total)} MXN (${confirmedOrder.paymentMethod.toUpperCase()}). Me gustaría dar seguimiento.`
+                  `Hola LUMESA, acabo de registrar mi pedido ${confirmedOrder.orderId} a nombre de ${confirmedOrder.customerName} por un total de ${formatCurrencyMXN(confirmedOrder.total)} MXN (${confirmedOrder.paymentMethod === 'contra_entrega' ? 'PAGO CONTRA ENTREGA' : confirmedOrder.paymentMethod.toUpperCase()}). Me gustaría dar seguimiento.`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#169C46] hover:bg-[#13853B] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>Confirmar pedido por WhatsApp</span>
+                <span>Confirmar por WhatsApp</span>
               </a>
 
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full sm:w-auto px-10 py-3.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-sm font-extrabold transition inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 <span>Seguir comprando</span>
                 <ArrowRight className="w-4 h-4" />

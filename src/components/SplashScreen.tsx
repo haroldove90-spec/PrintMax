@@ -48,14 +48,7 @@ function markSplashShownThisSession(): void {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
-  const [visible, setVisible] = useState<boolean>(() => {
-    if (hasShownSplashThisSession()) {
-      return false;
-    }
-    // Mark synchronously immediately on first session render so refreshing mid-splash never repeats it
-    markSplashShownThisSession();
-    return true;
-  });
+  const [visible, setVisible] = useState<boolean>(() => !hasShownSplashThisSession());
   const [fading, setFading] = useState(false);
 
   useEffect(() => {
@@ -63,6 +56,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       if (onFinish) onFinish();
       return;
     }
+
+    // Mark as shown for the current browser session immediately on display
+    markSplashShownThisSession();
 
     let closeTimer: ReturnType<typeof setTimeout> | undefined;
     const fadeTimer = setTimeout(() => {

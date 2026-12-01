@@ -414,6 +414,11 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
       accountNumber: '0123456789',
       rfc: 'LID080315TR8'
     },
+    cashOnDelivery: {
+      enabled: true,
+      instructions:
+        'Paga en efectivo, transferencia o terminal bancaria al momento de recibir tu equipo o consumible.'
+    },
     shippingConfig: {
       freeShippingThreshold: 10000,
       standardShippingCost: 350,

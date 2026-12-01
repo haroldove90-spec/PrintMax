@@ -183,7 +183,14 @@ export default function App() {
             ...(parsed.footer || {})
           } as FooterConfig,
           storeCategories: parsed.storeCategories || INITIAL_SITE_CONTENT.storeCategories,
-          paymentConfig: parsed.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig,
+          paymentConfig: {
+            ...INITIAL_SITE_CONTENT.paymentConfig!,
+            ...(parsed.paymentConfig || {}),
+            cashOnDelivery: {
+              ...INITIAL_SITE_CONTENT.paymentConfig!.cashOnDelivery!,
+              ...(parsed.paymentConfig?.cashOnDelivery || {})
+            }
+          },
           coupons: parsed.coupons || INITIAL_SITE_CONTENT.coupons,
           showTrustMetrics: parsed.showTrustMetrics ?? visibility.showTrustMetrics ?? false,
           visibility,
@@ -330,7 +337,14 @@ export default function App() {
               ...(cloudContent.footer || {})
             } as FooterConfig,
             storeCategories: cloudContent.storeCategories || INITIAL_SITE_CONTENT.storeCategories,
-            paymentConfig: cloudContent.paymentConfig || INITIAL_SITE_CONTENT.paymentConfig,
+            paymentConfig: {
+              ...INITIAL_SITE_CONTENT.paymentConfig!,
+              ...(cloudContent.paymentConfig || {}),
+              cashOnDelivery: {
+                ...INITIAL_SITE_CONTENT.paymentConfig!.cashOnDelivery!,
+                ...(cloudContent.paymentConfig?.cashOnDelivery || {})
+              }
+            },
             coupons: cloudContent.coupons || INITIAL_SITE_CONTENT.coupons,
             showTrustMetrics: mergedVisibility.showTrustMetrics,
             visibility: mergedVisibility,
@@ -377,34 +391,33 @@ export default function App() {
     }
   };
 
-  // Load Orders & Contact Leads from Supabase lazily only when entering the authenticated Admin Dashboard
+  // Refresh Orders & Contact Leads from Supabase whenever entering the authenticated Admin Dashboard
   useEffect(() => {
     if (activeSection !== 'admin' || !currentUser) return;
     let isMounted = true;
-    if (!ordersFetchedFromCloudRef.current) {
-      ordersFetchedFromCloudRef.current = true;
-      fetchOrdersFromSupabase()
-        .then((cloudOrders) => {
-          if (isMounted && cloudOrders !== null) {
-            setOrders(cloudOrders);
-          }
-        })
-        .catch((err) => {
-          console.warn('Supabase orders fetch skipped:', err);
-        });
-    }
-    if (!leadsFetchedFromCloudRef.current) {
-      leadsFetchedFromCloudRef.current = true;
-      fetchContactLeadsFromSupabase()
-        .then((cloudLeads) => {
-          if (isMounted && cloudLeads && cloudLeads.length > 0) {
-            setContactLeads(cloudLeads);
-          }
-        })
-        .catch((err) => {
-          console.warn('Supabase leads fetch skipped:', err);
-        });
-    }
+    ordersFetchedFromCloudRef.current = true;
+    leadsFetchedFromCloudRef.current = true;
+
+    fetchOrdersFromSupabase()
+      .then((cloudOrders) => {
+        if (isMounted && cloudOrders !== null) {
+          setOrders(cloudOrders);
+        }
+      })
+      .catch((err) => {
+        console.warn('Supabase orders fetch skipped:', err);
+      });
+
+    fetchContactLeadsFromSupabase()
+      .then((cloudLeads) => {
+        if (isMounted && cloudLeads !== null) {
+          setContactLeads(cloudLeads);
+        }
+      })
+      .catch((err) => {
+        console.warn('Supabase leads fetch skipped:', err);
+      });
+
     return () => { isMounted = false; };
   }, [activeSection, currentUser]);
 
@@ -737,10 +750,16 @@ export default function App() {
     setIsCartOpen(true);
   };
 
-  // When customer completes checkout, register order, deduct stock synchronously in Supabase, and increment coupon uses
-  const handleOrderCreated = (newOrder: OrderDetails) => {
+  // When customer completes checkout, wait for real Supabase persistence before confirming, then deduct stock & increment coupon uses
+  const handleOrderCreated = async (newOrder: OrderDetails): Promise<boolean> => {
+    const savedToCloud = await saveOrderToSupabase(newOrder).catch((e) => {
+      console.warn('Supabase saveOrder error:', e);
+      return false;
+    });
+    if (!savedToCloud) {
+      return false;
+    }
     setOrders((prev) => [newOrder, ...prev]);
-    saveOrderToSupabase(newOrder).catch((e) => console.warn('Supabase saveOrder error:', e));
 
     // Auto-deduct inventory stock for ordered items synchronously so Supabase receives the exact updated rows
     const orderedQtyById = new Map<string, number>();
@@ -791,6 +810,7 @@ export default function App() {
         }).catch((e) => console.warn('Supabase coupon usage update error:', e));
       }
     }
+    return true;
   };
 
   // Contact leads handlers (persisted in state, localStorage, and Supabase contact_leads)
@@ -903,6 +923,9 @@ export default function App() {
     invoiceXmlUrl?: string,
     internalNotes?: string
   ) => {
+    const existingOrder = orders.find((o) => o.orderId === orderId);
+    const previousStatus = existingOrder?.status;
+
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.orderId === orderId) {
@@ -920,6 +943,47 @@ export default function App() {
       })
     );
     updateOrderStatusInSupabase(orderId, status, trackingNumber, invoiceStatus, invoicePdfUrl, invoiceXmlUrl, internalNotes).catch((e) => console.warn('Supabase updateOrderStatus error:', e));
+
+    // Automatically restore inventory when cancelling an order (or re-deduct if reactivated from cancelled)
+    if (existingOrder && previousStatus && previousStatus !== status) {
+      const stockDeltaMultiplier =
+        status === 'cancelado' && previousStatus !== 'cancelado'
+          ? 1
+          : previousStatus === 'cancelado' && status !== 'cancelado'
+            ? -1
+            : 0;
+
+      if (stockDeltaMultiplier !== 0 && Array.isArray(existingOrder.items) && existingOrder.items.length > 0) {
+        const qtyById = new Map<string, number>();
+        for (const item of existingOrder.items) {
+          if (item.product?.id) {
+            qtyById.set(item.product.id, (qtyById.get(item.product.id) || 0) + item.quantity);
+          }
+        }
+        if (qtyById.size > 0) {
+          const updatedProductsToSync: Product[] = [];
+          const nextProducts = products.map((prod) => {
+            const qty = qtyById.get(prod.id);
+            if (!qty) return prod;
+            const currentStock = prod.stockQuantity ?? 0;
+            const nextStock = Math.max(0, currentStock + qty * stockDeltaMultiplier);
+            const updatedProd: Product = {
+              ...prod,
+              stockQuantity: nextStock,
+              inStock: nextStock > 0
+            };
+            updatedProductsToSync.push(updatedProd);
+            return updatedProd;
+          });
+          setProducts(nextProducts);
+          if (updatedProductsToSync.length > 0) {
+            saveProductsBatchToSupabase(updatedProductsToSync).catch((e) =>
+              console.warn('Supabase stock adjustment on cancel error:', e)
+            );
+          }
+        }
+      }
+    }
   };
 
   const handleSaveSiteContent = async (newContent: SiteContent): Promise<boolean> => {
@@ -1310,6 +1374,10 @@ export default function App() {
             onRemoveItem={handleRemoveItem}
             onClearCart={handleClearCart}
             onOrderCreated={handleOrderCreated}
+            onViewMyOrders={() => {
+              setIsCheckoutOpen(false);
+              navigateToSection('mi_cuenta');
+            }}
             paymentConfig={siteContent.paymentConfig}
             coupons={siteContent.coupons}
             whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
