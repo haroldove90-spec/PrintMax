@@ -305,45 +305,52 @@ VALUES (
       }
     ],
     "about": {
-      "badgeText": "Distribuidor Kiosera",
-      "headline": "Una empresa potosina de soluciones de impresión",
-      "subheadline": "Respaldando el éxito y la productividad de tu empresa con soluciones documentales.",
-      "queHacemosTitle": "Qué Hacemos",
-      "queHacemosText": "En LUMESA rentamos y vendemos multifuncionales e impresoras láser de marca Kyocera. Te ayudamos a elegir el equipo según tu volumen de impresión, si necesitas color o doble carta, y te enviamos una cotización sin compromiso.",
-      "queHacemosBullets": [
-        "Renta de equipos: Equipo instalado en tu oficina con un pago mensual. Cotizamos según tu volumen de impresión.",
-        "Venta de equipos: Multifuncionales e impresoras láser en blanco y negro y a color, tamaño carta, oficio y doble carta.",
-        "Servicio técnico: Mantenimiento y soporte para los equipos que rentas o compras con nosotros."
+      "badgeText": "",
+      "headline": "Somos LUMESA",
+      "subheadline": "Una empresa potosina dedicada a la comercialización de equipos de impresión para el sector empresarial.",
+      "queHacemosTitle": "Qué hacemos",
+      "queHacemosText": "Ofrecemos opciones de renta y venta de impresoras y equipos multifuncionales. Te orientamos para identificar el equipo que mejor se adapte a tus necesidades.",
+      "queHacemosModalities": [
+        {
+          "id": "renta-equipos",
+          "icon": "renta",
+          "title": "Renta de equipos",
+          "description": "Una alternativa para empresas que buscan una modalidad flexible para contar con equipos de impresión."
+        },
+        {
+          "id": "venta-equipos",
+          "icon": "venta",
+          "title": "Venta de equipos",
+          "description": "Una opción para empresas que buscan adquirir equipos de impresión para sus operaciones."
+        }
       ],
-      "queHacemosChips": [
-        "Renta de Equipos",
-        "Venta de Equipos",
-        "Servicio Técnico Kyocera",
-        "Asesoría a tu Medida"
-      ],
-      "sobreNosotrosTitle": "Sobre nosotros",
-      "sobreNosotrosText1": "LUMESA nace en San Luis Potosí con una idea sencilla: que cualquier negocio pueda tener equipos de impresión de calidad profesional sin complicaciones. Trabajamos con atención directa y trato personal, desde que eliges tu equipo hasta que lo tienes funcionando en tu oficina.",
+      "queHacemosBullets": [],
+      "queHacemosChips": [],
+      "comoTrabajamosTitle": "Cómo trabajamos",
+      "comoTrabajamosText": "En LUMESA buscamos mantener una comunicación cercana y directa con nuestros clientes.",
+      "sobreNosotrosTitle": "Cómo trabajamos",
+      "sobreNosotrosText1": "En LUMESA buscamos mantener una comunicación cercana y directa con nuestros clientes.",
       "sobreNosotrosText2": "",
       "clientsCount": "",
       "experienceYears": "",
       "pillars": [
         {
           "id": "atencion-directa",
-          "icon": "award",
+          "icon": "MessageCircleMore",
           "title": "Atención directa",
           "description": "Hablas con nosotros, no con un conmutador."
         },
         {
           "id": "equipos-confiables",
-          "icon": "cpu",
+          "icon": "Printer",
           "title": "Equipos confiables",
-          "description": "Multifuncionales e impresoras láser diseñados para trabajo de oficina diario."
+          "description": "Multifuncionales e impresoras láser diseñados para el trabajo diario de oficina."
         },
         {
           "id": "cotizacion-medida",
-          "icon": "map-pin",
+          "icon": "FileText",
           "title": "Cotización a tu medida",
-          "description": "Te proponemos el equipo que de verdad necesitas, ni más ni menos."
+          "description": "Te orientamos para elegir el equipo de acuerdo con tu volumen y necesidades de impresión."
         }
       ]
     },

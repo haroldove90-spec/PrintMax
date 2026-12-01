@@ -963,7 +963,7 @@ export default function App() {
 
   const sectionTitles: Record<AppSection, string> = {
     inicio: 'Inicio',
-    nosotros: 'Sobre Nosotros & Qué Hacemos',
+    nosotros: 'Nosotros',
     renta_venta: 'Equipos de Impresión',
     hardware: 'Equipos de Impresión',
     software: 'Software Kyocera',

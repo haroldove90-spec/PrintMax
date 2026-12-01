@@ -1,17 +1,13 @@
 import React from 'react';
-import { 
-  Building2, 
-  Target, 
-  Compass, 
-  MapPin, 
-  Award, 
-  Cpu, 
-  Clock, 
-  ShieldCheck,
-  ArrowRight
+import {
+  RefreshCw,
+  ShoppingCart,
+  MessageCircleMore,
+  Printer,
+  FileText
 } from 'lucide-react';
 
-import { SiteContent, AppSection, ContentVisibility } from '../types';
+import { SiteContent, AppSection, ContentVisibility, AboutModalityItem, PillarItem } from '../types';
 import { FormattedText } from './FormattedText';
 
 interface AboutSectionProps {
@@ -20,220 +16,254 @@ interface AboutSectionProps {
   onNavigate?: (section: AppSection) => void;
 }
 
-export const AboutSection: React.FC<AboutSectionProps> = ({ content, visibility, onNavigate }) => {
-  const badgeText = content?.badgeText ?? "Distribuidor Kiosera";
-  const headline = content?.headline || "Una empresa potosina de soluciones de impresión";
-  const subheadline = content?.subheadline || "Respaldando el éxito y la productividad de tu empresa con soluciones documentales.";
-  const queHacemosText = content?.queHacemosText || "En LUMESA rentamos y vendemos multifuncionales e impresoras láser de marca Kyocera. Te ayudamos a elegir el equipo según tu volumen de impresión, si necesitas color o doble carta, y te enviamos una cotización sin compromiso.";
-  const sobreNosotrosText1 = content?.sobreNosotrosText1 || "LUMESA nace en San Luis Potosí con una idea sencilla: que cualquier negocio pueda tener equipos de impresión de calidad profesional sin complicaciones. Trabajamos con atención directa y trato personal, desde que eliges tu equipo hasta que lo tienes funcionando en tu oficina.";
-  const sobreNosotrosText2 = content?.sobreNosotrosText2 || "";
-  const clientsCount = content?.clientsCount || "";
-  const experienceYears = content?.experienceYears || "";
+const DEFAULT_HEADLINE = 'Somos LUMESA';
+const DEFAULT_SUBHEADLINE =
+  'Una empresa potosina dedicada a la comercialización de equipos de impresión para el sector empresarial.';
+const DEFAULT_QUE_HACEMOS_TITLE = 'Qué hacemos';
+const DEFAULT_QUE_HACEMOS_TEXT =
+  'Ofrecemos opciones de renta y venta de impresoras y equipos multifuncionales. Te orientamos para identificar el equipo que mejor se adapte a tus necesidades.';
+
+const DEFAULT_MODALITIES: AboutModalityItem[] = [
+  {
+    id: 'renta-equipos',
+    title: 'Renta de equipos',
+    description:
+      'Una alternativa para empresas que buscan una modalidad flexible para contar con equipos de impresión.',
+    icon: 'renta'
+  },
+  {
+    id: 'venta-equipos',
+    title: 'Venta de equipos',
+    description:
+      'Una opción para empresas que buscan adquirir equipos de impresión para sus operaciones.',
+    icon: 'venta'
+  }
+];
+
+const DEFAULT_COMO_TRABAJAMOS_TITLE = 'Cómo trabajamos';
+const DEFAULT_COMO_TRABAJAMOS_TEXT =
+  'En LUMESA buscamos mantener una comunicación cercana y directa con nuestros clientes.';
+
+const DEFAULT_PILLARS: PillarItem[] = [
+  {
+    id: 'atencion-directa',
+    title: 'Atención directa',
+    description: 'Hablas con nosotros, no con un conmutador.',
+    icon: 'MessageCircleMore'
+  },
+  {
+    id: 'equipos-confiables',
+    title: 'Equipos confiables',
+    description: 'Multifuncionales e impresoras láser diseñados para el trabajo diario de oficina.',
+    icon: 'Printer'
+  },
+  {
+    id: 'cotizacion-medida',
+    title: 'Cotización a tu medida',
+    description: 'Te orientamos para elegir el equipo de acuerdo con tu volumen y necesidades de impresión.',
+    icon: 'FileText'
+  }
+];
+
+const LEGACY_HEADLINES = ['una empresa potosina de soluciones de impresión'];
+const LEGACY_SUBHEADLINES = [
+  'respaldando el éxito y la productividad de tu empresa con soluciones documentales.'
+];
+const LEGACY_QUE_HACEMOS_PREFIX = 'En LUMESA rentamos y vendemos multifuncionales';
+const LEGACY_SOBRE_NOSOTROS_PREFIX = 'LUMESA nace en San Luis Potosí';
+
+export const AboutSection: React.FC<AboutSectionProps> = ({ content, visibility }) => {
+  const rawHeadline = (content?.headline || '').trim();
+  const headline =
+    rawHeadline && !LEGACY_HEADLINES.includes(rawHeadline.toLowerCase())
+      ? rawHeadline
+      : DEFAULT_HEADLINE;
+
+  const rawSubheadline = (content?.subheadline || '').trim();
+  const subheadline =
+    rawSubheadline && !LEGACY_SUBHEADLINES.includes(rawSubheadline.toLowerCase())
+      ? rawSubheadline
+      : DEFAULT_SUBHEADLINE;
+
+  const rawQueHacemosTitle = (content?.queHacemosTitle || '').trim();
+  const queHacemosTitle =
+    rawQueHacemosTitle && rawQueHacemosTitle !== 'Qué Hacemos'
+      ? rawQueHacemosTitle
+      : DEFAULT_QUE_HACEMOS_TITLE;
+
+  const rawQueHacemosText = (content?.queHacemosText || '').trim();
+  const queHacemosText =
+    rawQueHacemosText && !rawQueHacemosText.startsWith(LEGACY_QUE_HACEMOS_PREFIX)
+      ? rawQueHacemosText
+      : DEFAULT_QUE_HACEMOS_TEXT;
+
+  const modalities: AboutModalityItem[] =
+    content?.queHacemosModalities && content.queHacemosModalities.length > 0
+      ? content.queHacemosModalities.slice(0, 2)
+      : DEFAULT_MODALITIES;
+
+  const rawComoTitle = (content?.comoTrabajamosTitle || content?.sobreNosotrosTitle || '').trim();
+  const comoTrabajamosTitle =
+    rawComoTitle && rawComoTitle.toLowerCase() !== 'sobre nosotros'
+      ? rawComoTitle
+      : DEFAULT_COMO_TRABAJAMOS_TITLE;
+
+  const rawComoText = (content?.comoTrabajamosText || content?.sobreNosotrosText1 || '').trim();
+  const comoTrabajamosText =
+    rawComoText && !rawComoText.startsWith(LEGACY_SOBRE_NOSOTROS_PREFIX)
+      ? rawComoText
+      : DEFAULT_COMO_TRABAJAMOS_TEXT;
+
+  const rawPillars = content?.pillars && content.pillars.length > 0 ? content.pillars : DEFAULT_PILLARS;
+  const pillars: PillarItem[] = rawPillars.slice(0, 3).map((pillar, idx) => {
+    const fallback = DEFAULT_PILLARS[idx] || DEFAULT_PILLARS[0];
+    const isLegacyThird =
+      idx === 2 &&
+      pillar.description?.trim().toLowerCase().startsWith('te proponemos el equipo que de verdad necesitas');
+    const isLegacySecond =
+      idx === 1 &&
+      pillar.description?.trim().toLowerCase() ===
+        'multifuncionales e impresoras láser diseñados para trabajo de oficina diario.';
+    return {
+      ...pillar,
+      title: pillar.title || fallback.title,
+      description: isLegacyThird || isLegacySecond ? fallback.description : pillar.description || fallback.description,
+      icon: pillar.icon || fallback.icon
+    };
+  });
 
   const showQueHacemos = visibility?.showQueHacemos !== false;
-  const showSobreNosotros = visibility?.showSobreNosotros !== false;
-  const showAboutStats = visibility?.showAboutStats === true && !!clientsCount && !!experienceYears;
-  const showCoverageMap = visibility?.showCoverageMap !== false;
+  const showComoTrabajamos = visibility?.showSobreNosotros !== false;
 
-  const defaultPillars = [
-    {
-      id: "atencion-directa",
-      title: "Atención directa",
-      description: "Hablas con nosotros, no con un conmutador.",
-      icon: "Award"
-    },
-    {
-      id: "equipos-confiables",
-      title: "Equipos confiables",
-      description: "Multifuncionales e impresoras láser diseñados para trabajo de oficina diario.",
-      icon: "Cpu"
-    },
-    {
-      id: "cotizacion-medida",
-      title: "Cotización a tu medida",
-      description: "Te proponemos el equipo que de verdad necesitas, ni más ni menos.",
-      icon: "MapPin"
+  const renderModalityIcon = (modality: AboutModalityItem, index: number) => {
+    const iconKey = (modality.icon || '').toLowerCase();
+    if (iconKey === 'venta' || iconKey === 'cart' || iconKey === 'shoppingcart' || (index === 1 && iconKey !== 'renta')) {
+      return <ShoppingCart className="w-7 h-7 text-[#0B2241] stroke-[1.85] shrink-0" aria-hidden="true" />;
     }
-  ];
+    return <RefreshCw className="w-7 h-7 text-[#0B2241] stroke-[1.85] shrink-0" aria-hidden="true" />;
+  };
 
-  const bullets = content?.queHacemosBullets && content.queHacemosBullets.length > 0
-    ? content.queHacemosBullets
-    : [
-        "Renta de equipos: Equipo instalado en tu oficina con un pago mensual. Cotizamos según tu volumen de impresión.",
-        "Venta de equipos: Multifuncionales e impresoras láser en blanco y negro y a color, tamaño carta, oficio y doble carta.",
-        "Servicio técnico: Mantenimiento y soporte para los equipos que rentas o compras con nosotros."
-      ];
-
-  const chips = content?.queHacemosChips && content.queHacemosChips.length > 0
-    ? content.queHacemosChips
-    : [
-        "Renta Dedicada",
-        "Venta de Hardware A3 / A4",
-        "Tóner Original Certificado",
-        "Pólizas Preventivas"
-      ];
-
-  const pillars = content?.pillars && content.pillars.length > 0 ? content.pillars : defaultPillars;
-
-  const pillarIconMap: Record<string, React.ElementType> = {
-    Award,
-    Cpu,
-    MapPin,
-    ShieldCheck,
-    Clock
+  const renderPillarIcon = (pillar: PillarItem, index: number) => {
+    const iconKey = (pillar.icon || '').toLowerCase();
+    if (iconKey === 'printer') {
+      return <Printer className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />;
+    }
+    if (iconKey === 'filetext' || iconKey === 'file-text') {
+      return <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />;
+    }
+    if (iconKey === 'messagecirclemore' || iconKey === 'message-circle') {
+      return (
+        <MessageCircleMore className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />
+      );
+    }
+    // Map legacy icon keys cleanly to the uniform brand icons from the approved design
+    if (index === 0) {
+      return (
+        <MessageCircleMore className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />
+      );
+    }
+    if (index === 1) {
+      return <Printer className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />;
+    }
+    return <FileText className="w-7 h-7 sm:w-8 sm:h-8 text-[#F27C36] stroke-[1.75] shrink-0" aria-hidden="true" />;
   };
 
   return (
-    <section id="nosotros" className="py-20 bg-white text-slate-900 font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Heading */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          {badgeText && (
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-black text-white border border-neutral-800 text-xs font-bold uppercase tracking-wider mb-3">
-              <Building2 className="w-3.5 h-3.5 text-blue-500" />
-              <span>{badgeText}</span>
-            </div>
-          )}
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-black tracking-tight">
+    <section
+      id="nosotros"
+      className="pt-8 pb-4 sm:pt-12 sm:pb-6 bg-white text-slate-900 font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden"
+    >
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* 1. ENCABEZADO PRINCIPAL: Somos LUMESA */}
+        <div className="relative text-center max-w-2xl mx-auto pt-2 pb-8 sm:pb-10">
+          {/* Acento diagonal azul muy sutil en el costado derecho (fiel a la referencia visual) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 220 140"
+            className="hidden sm:block absolute -right-24 top-0 w-48 h-32 pointer-events-none select-none opacity-65"
+          >
+            <polygon points="70,140 145,0 220,0 145,140" fill="#E8F0F8" />
+            <polygon points="145,140 220,0 220,140" fill="#DDE8F4" />
+          </svg>
+
+          <h1 className="relative z-10 text-3xl sm:text-4xl md:text-[42px] font-extrabold text-[#0B2241] tracking-tight leading-tight text-balance">
             <FormattedText text={headline} />
-          </h2>
-          <div className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
+          </h1>
+          <p className="relative z-10 mt-3 text-sm sm:text-base md:text-[17px] text-slate-600 leading-relaxed font-normal max-w-xl mx-auto text-balance">
             <FormattedText text={subheadline} />
-          </div>
+          </p>
         </div>
 
-        {/* 2. Qué Hacemos & Sobre Nosotros Cards (Controladas por el CMS) */}
-        {(showQueHacemos || showSobreNosotros) && (
-          <div className={`grid gap-8 items-stretch mb-16 ${
-            showQueHacemos && showSobreNosotros 
-              ? 'grid-cols-1 lg:grid-cols-2' 
-              : 'grid-cols-1 max-w-4xl mx-auto'
-          }`}>
-            
-            {/* Card 1: Qué Hacemos (Activable / Desactivable desde el CMS) */}
-            {showQueHacemos && (
-              <div className="p-8 sm:p-10 rounded-3xl bg-[#000000] text-white border border-[#394B61] shadow-xl flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#182F4F] border border-[#394B61] flex items-center justify-center mb-6">
-                    <Target className="w-6 h-6 text-[#F27C36]" />
-                  </div>
-
-                  <div className="text-xs font-bold text-[#F27C36] uppercase tracking-widest mb-1">
-                    Sección 2 • Propuesta de Valor
-                  </div>
-                  <h3 className="text-2xl font-black text-white mb-4">
-                    {content?.queHacemosTitle || 'Qué Hacemos'}
-                  </h3>
-                  <div className="text-slate-200 leading-relaxed mb-6 font-normal text-sm sm:text-base">
-                    <FormattedText text={queHacemosText} />
-                  </div>
-                  
-                  {/* Viñetas Dinámicas Editables de Qué Hacemos */}
-                  <div className="p-5 rounded-2xl bg-[#182F4F]/60 border border-[#394B61] text-xs sm:text-sm text-slate-300 mb-6 space-y-3">
-                    {bullets.map((bullet, bIdx) => (
-                      <div key={bIdx} className="flex items-start space-x-3">
-                        <ShieldCheck className="w-5 h-5 text-[#F27C36] shrink-0 mt-0.5" />
-                        <span>
-                          <FormattedText text={bullet} />
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Etiquetas / Chips de Servicios */}
-                <div className="flex flex-wrap gap-2 pt-4 border-t border-[#394B61]">
-                  {chips.map((chip, cIdx) => (
-                    <span key={cIdx} className="px-3 py-1 rounded-lg bg-[#182F4F] text-xs font-semibold text-slate-200 border border-[#394B61]">
-                      {chip}
-                    </span>
-                  ))}
+        {/* 2. QUÉ HACEMOS (2 columnas en escritorio, apilado en móvil) */}
+        {showQueHacemos && (
+          <div className="rounded-2xl bg-[#EEF3F8] border border-slate-200/80 px-5 py-6 sm:px-9 sm:py-8 mb-5 sm:mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-0 items-center">
+              {/* Columna izquierda: Encabezado + Texto introductorio */}
+              <div className="md:col-span-5 md:pr-8 md:border-r md:border-slate-300/75">
+                <h2 className="text-2xl sm:text-[26px] font-extrabold text-[#0B2241] tracking-tight leading-tight mb-3">
+                  <FormattedText text={queHacemosTitle} />
+                </h2>
+                <div className="text-sm sm:text-[14.5px] text-slate-700 leading-relaxed font-normal">
+                  <FormattedText text={queHacemosText} />
                 </div>
               </div>
-            )}
 
-            {/* Card 2: Sobre Nosotros (Activable / Desactivable desde el CMS) */}
-            {showSobreNosotros && (
-              <div className="p-8 sm:p-10 rounded-3xl bg-[#000000] text-white border border-[#394B61] shadow-xl flex flex-col justify-between relative overflow-hidden">
-                <div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#182F4F] border border-[#394B61] flex items-center justify-center mb-6">
-                    <Compass className="w-6 h-6 text-[#F27C36]" />
-                  </div>
-
-                  <div className="text-xs font-bold text-[#F27C36] uppercase tracking-widest mb-1">
-                    Sección 3 • Nuestra Identidad
-                  </div>
-                  <h3 className="text-2xl font-black text-white mb-4">
-                    {content?.sobreNosotrosTitle || 'Sobre Nosotros'}
-                  </h3>
-                  <div className="text-slate-200 leading-relaxed mb-6 font-normal text-sm sm:text-base">
-                    <FormattedText text={sobreNosotrosText1} />
-                  </div>
-                  
-                  <div className="text-slate-300 leading-relaxed mb-6 font-normal text-xs sm:text-sm">
-                    <FormattedText text={sobreNosotrosText2} />
-                  </div>
-
-                  {/* Cifras y Estadísticas (Activables / Desactivables) */}
-                  {showAboutStats && (
-                    <div className="grid grid-cols-2 gap-4 my-6">
-                      <div className="p-3.5 rounded-xl bg-[#182F4F] border border-[#394B61]">
-                        <div className="text-2xl font-black text-white">{clientsCount}</div>
-                        <div className="text-xs text-slate-300">Empresas respaldadas</div>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-[#182F4F] border border-[#394B61]">
-                        <div className="text-2xl font-black text-white">{experienceYears} Años</div>
-                        <div className="text-xs text-slate-300">Trayectoria Oficial Kyocera</div>
+              {/* Columna derecha: Renta de equipos y Venta de equipos */}
+              <div className="md:col-span-7 md:pl-8 divide-y divide-slate-300/70">
+                {modalities.map((modality, idx) => (
+                  <div
+                    key={modality.id || idx}
+                    className="flex items-start gap-4 py-4 first:pt-0 last:pb-0"
+                  >
+                    <div className="pt-0.5 shrink-0">{renderModalityIcon(modality, idx)}</div>
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-[17px] font-extrabold text-[#F27C36] leading-snug mb-1">
+                        <FormattedText text={modality.title} />
+                      </h3>
+                      <div className="text-xs sm:text-[13.5px] text-slate-700 leading-relaxed font-normal">
+                        <FormattedText text={modality.description} />
                       </div>
                     </div>
-                  )}
-                </div>
-
-                <div className="pt-4 border-t border-[#394B61] flex items-center justify-between">
-                  <span className="text-xs text-slate-400 font-mono">LUMESA Soluciones Documentales</span>
-                  {onNavigate ? (
-                    <button 
-                      onClick={() => onNavigate('contacto')}
-                      className="inline-flex items-center space-x-1.5 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer"
-                    >
-                      <span>Solicitar Asesoría</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#F27C36]" />
-                    </button>
-                  ) : (
-                    <span className="text-xs text-slate-500">San Luis Potosí, México</span>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
-            )}
+            </div>
           </div>
         )}
 
-        {/* 3 Pilares Dinámicos Editables en el CMS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {pillars.map((pillar, pIdx) => {
-            const Icon = pillarIconMap[pillar.icon || ''] || (pIdx === 0 ? Award : pIdx === 1 ? Cpu : MapPin);
-            return (
-              <div 
-                key={pillar.id || pIdx} 
-                className="p-6 rounded-2xl bg-[#182F4F] text-white border border-[#394B61] shadow-md flex items-start space-x-4"
-              >
-                <div className="p-3 rounded-xl bg-[#000000]/50 border border-[#394B61] shrink-0">
-                  <Icon className="w-6 h-6 text-[#F27C36]" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">
-                    <FormattedText text={pillar.title} />
-                  </h4>
-                  <div className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    <FormattedText text={pillar.description} />
+        {/* 3. CÓMO TRABAJAMOS (Reemplaza bloque Sobre nosotros) */}
+        {showComoTrabajamos && (
+          <div className="rounded-2xl bg-[#EEF3F8] border border-slate-200/80 px-5 py-6 sm:px-8 sm:py-8">
+            <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-6">
+              <h2 className="text-2xl sm:text-[26px] font-extrabold text-[#0B2241] tracking-tight leading-tight">
+                <FormattedText text={comoTrabajamosTitle} />
+              </h2>
+              <p className="mt-2 text-xs sm:text-[14.5px] text-slate-700 leading-relaxed font-normal text-balance">
+                <FormattedText text={comoTrabajamosText} />
+              </p>
+            </div>
+
+            {/* 3 Tarjetas azul marino oscuro con iconos naranjas uniformes */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+              {pillars.map((pillar, pIdx) => (
+                <div
+                  key={pillar.id || pIdx}
+                  className="rounded-xl bg-[#0B2241] text-white px-5 py-5 sm:px-5 sm:py-6 flex flex-row md:flex-col items-center text-left md:text-center gap-4 md:gap-2.5 shadow-sm"
+                >
+                  <div className="shrink-0">{renderPillarIcon(pillar, pIdx)}</div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-[15.5px] font-bold text-white leading-snug">
+                      <FormattedText text={pillar.title} />
+                    </h3>
+                    <div className="text-xs sm:text-[12.5px] text-slate-200/90 mt-1 leading-relaxed font-normal">
+                      <FormattedText text={pillar.description} />
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

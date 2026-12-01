@@ -223,6 +223,13 @@ export interface PillarItem {
   icon?: string;
 }
 
+export interface AboutModalityItem {
+  id: string;
+  title: string;
+  description: string;
+  icon?: 'renta' | 'venta' | string;
+}
+
 export interface SoftwareModuleItem {
   id: string;
   title: string;
@@ -301,8 +308,11 @@ export interface SiteContent {
     subheadline: string;
     queHacemosTitle: string;
     queHacemosText: string;
+    queHacemosModalities?: AboutModalityItem[];
     queHacemosBullets?: string[];
     queHacemosChips?: string[];
+    comoTrabajamosTitle?: string;
+    comoTrabajamosText?: string;
     sobreNosotrosTitle: string;
     sobreNosotrosText1: string;
     sobreNosotrosText2: string;

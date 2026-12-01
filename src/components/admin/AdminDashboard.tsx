@@ -3855,451 +3855,343 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            {/* About & Qué Hacemos CMS Section */}
+            {/* Nosotros CMS Section (Somos LUMESA, Qué hacemos, Cómo trabajamos) */}
             <div className="p-6 rounded-3xl bg-[#182F4F] border border-[#394B61] shadow-xl space-y-6 text-white">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#394B61] pb-3 gap-3">
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center space-x-2">
                     <FileText className="w-5 h-5 text-[#F27C36]" />
-                    <span>Editor de Contenido: Qué Hacemos & Sobre Nosotros</span>
+                    <span>Editor de Sección: Nosotros (Somos LUMESA · Qué hacemos · Cómo trabajamos)</span>
                   </h3>
                   <p className="text-xs text-slate-300 mt-1">
-                    Edite las tarjetas de propuesta de valor y trayectoria. Respeta saltos de línea con <strong className="text-white">Enter</strong> o etiquetas <code className="bg-[#000000] px-1 py-0.5 rounded text-[#F27C36]">&lt;br&gt;</code> sin mostrar código en pantalla.
+                    Edita el encabezado, las modalidades comerciales (Renta y Venta) y las 3 tarjetas de Cómo trabajamos.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleToggleVisibility('showQueHacemos')}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 border transition cursor-pointer ${
-                      currentVisibility.showQueHacemos 
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' 
+                      currentVisibility.showQueHacemos
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
                         : 'bg-slate-800 text-slate-400 border-slate-700'
                     }`}
-                    title="Activar / Desactivar tarjeta Qué Hacemos"
+                    title="Activar / Desactivar bloque Qué hacemos"
                   >
                     {currentVisibility.showQueHacemos ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    <span>Qué Hacemos: {currentVisibility.showQueHacemos ? 'Activo' : 'Oculto'}</span>
+                    <span>Qué hacemos: {currentVisibility.showQueHacemos ? 'Activo' : 'Oculto'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleToggleVisibility('showSobreNosotros')}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1.5 border transition cursor-pointer ${
-                      currentVisibility.showSobreNosotros 
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' 
+                      currentVisibility.showSobreNosotros
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
                         : 'bg-slate-800 text-slate-400 border-slate-700'
                     }`}
-                    title="Activar / Desactivar tarjeta Sobre Nosotros"
+                    title="Activar / Desactivar bloque Cómo trabajamos"
                   >
                     {currentVisibility.showSobreNosotros ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    <span>Sobre Nosotros: {currentVisibility.showSobreNosotros ? 'Activo' : 'Oculto'}</span>
+                    <span>Cómo trabajamos: {currentVisibility.showSobreNosotros ? 'Activo' : 'Oculto'}</span>
                   </button>
                 </div>
               </div>
 
               <div className="space-y-6">
-                {/* Encabezado Principal: Pestaña / Etiqueta, Título y Subtítulo de Nosotros */}
+                {/* 1. Encabezado Principal: Somos LUMESA */}
                 <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-4">
                   <div className="flex items-center justify-between border-b border-[#394B61] pb-2">
                     <span className="text-xs font-bold text-[#F27C36] uppercase tracking-wider flex items-center space-x-2">
                       <Building2 className="w-4 h-4 text-[#F27C36]" />
-                      <span>Encabezado Superior de "Nosotros" (Pestaña y Título Principal)</span>
+                      <span>1. Encabezado Principal ("Somos LUMESA")</span>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Título Principal
+                      </label>
+                      <input
+                        type="text"
+                        value={editableContent.about.headline}
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: { ...editableContent.about, headline: e.target.value, badgeText: '' }
+                          })
+                        }
+                        placeholder="Somos LUMESA"
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Texto Secundario / Descripción
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={editableContent.about.subheadline}
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: { ...editableContent.about, subheadline: e.target.value }
+                          })
+                        }
+                        placeholder="Una empresa potosina dedicada a la comercialización de equipos de impresión para el sector empresarial."
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Bloque "Qué hacemos" + Modalidades Renta y Venta */}
+                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-4">
+                  <div className="flex items-center justify-between border-b border-[#394B61] pb-2">
+                    <span className="text-xs font-bold text-[#F27C36] uppercase tracking-wider flex items-center space-x-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#F27C36]" />
+                      <span>2. Subsección "Qué hacemos" (Renta y Venta de Equipos)</span>
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Pestaña / Etiqueta Superior (Ej. Distribuidor Kiosera)
+                        Encabezado del Bloque
                       </label>
                       <input
                         type="text"
-                        value={editableContent.about.badgeText ?? 'Distribuidor Kiosera'}
-                        onChange={(e) => setEditableContent({
-                          ...editableContent,
-                          about: { ...editableContent.about, badgeText: e.target.value }
-                        })}
-                        placeholder="Distribuidor Kiosera"
-                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Título Principal de la Sección
-                      </label>
-                      <input
-                        type="text"
-                        value={editableContent.about.headline}
-                        onChange={(e) => setEditableContent({
-                          ...editableContent,
-                          about: { ...editableContent.about, headline: e.target.value }
-                        })}
-                        placeholder="Una empresa potosina de soluciones de impresión"
+                        value={editableContent.about.queHacemosTitle}
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: { ...editableContent.about, queHacemosTitle: e.target.value }
+                          })
+                        }
+                        placeholder="Qué hacemos"
                         className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
                       />
                     </div>
 
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Subtítulo / Descripción Principal bajo el Título
+                        Texto Introductorio
                       </label>
                       <textarea
-                        rows={2}
-                        value={editableContent.about.subheadline}
-                        onChange={(e) => setEditableContent({
-                          ...editableContent,
-                          about: { ...editableContent.about, subheadline: e.target.value }
-                        })}
-                        placeholder="Respaldando el éxito y la productividad de tu empresa con soluciones documentales."
-                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Campo 1: Qué Hacemos */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                      <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
-                      <span>Texto Oficial "Qué Hacemos"</span>
-                    </label>
-                    <span className="text-[11px] text-[#F27C36] font-medium bg-[#182F4F] px-2 py-0.5 rounded-md border border-[#394B61]">
-                      ⏎ Presiona Enter para renglón nuevo
-                    </span>
-                  </div>
-                  <textarea
-                    rows={4}
-                    value={editableContent.about.queHacemosText}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      about: { ...editableContent.about, queHacemosText: e.target.value }
-                    })}
-                    placeholder="Escribe el texto de Qué Hacemos..."
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
-                  />
-                  {/* Vista Previa en Vivo Formateada */}
-                  {editableContent.about.queHacemosText && (
-                    <div className="p-3 rounded-xl bg-[#182F4F]/40 border border-[#394B61]/80 text-xs">
-                      <span className="text-[10px] uppercase font-bold text-[#F27C36] block mb-1">
-                        Vista Previa Formateada (así se verá en la web pública):
-                      </span>
-                      <div className="text-slate-200">
-                        <FormattedText text={editableContent.about.queHacemosText} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Campo 2: Sobre Nosotros - Párrafo 1 */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                      <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
-                      <span>Texto Oficial "Sobre Nosotros" (Párrafo 1)</span>
-                    </label>
-                    <span className="text-[11px] text-[#F27C36] font-medium bg-[#182F4F] px-2 py-0.5 rounded-md border border-[#394B61]">
-                      ⏎ Presiona Enter para renglón nuevo
-                    </span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={editableContent.about.sobreNosotrosText1}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      about: { ...editableContent.about, sobreNosotrosText1: e.target.value }
-                    })}
-                    placeholder="Escribe el párrafo 1..."
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
-                  />
-                  {editableContent.about.sobreNosotrosText1 && (
-                    <div className="p-3 rounded-xl bg-[#182F4F]/40 border border-[#394B61]/80 text-xs">
-                      <span className="text-[10px] uppercase font-bold text-[#F27C36] block mb-1">
-                        Vista Previa Formateada:
-                      </span>
-                      <div className="text-slate-200">
-                        <FormattedText text={editableContent.about.sobreNosotrosText1} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Campo 3: Sobre Nosotros - Párrafo 2 */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                      <span className="w-2 h-2 rounded-full bg-[#F27C36]" />
-                      <span>Texto Oficial "Sobre Nosotros" (Párrafo 2)</span>
-                    </label>
-                    <span className="text-[11px] text-[#F27C36] font-medium bg-[#182F4F] px-2 py-0.5 rounded-md border border-[#394B61]">
-                      ⏎ Presiona Enter para renglón nuevo
-                    </span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={editableContent.about.sobreNosotrosText2}
-                    onChange={(e) => setEditableContent({
-                      ...editableContent,
-                      about: { ...editableContent.about, sobreNosotrosText2: e.target.value }
-                    })}
-                    placeholder="Escribe el párrafo 2..."
-                    className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
-                  />
-                  {editableContent.about.sobreNosotrosText2 && (
-                    <div className="p-3 rounded-xl bg-[#182F4F]/40 border border-[#394B61]/80 text-xs">
-                      <span className="text-[10px] uppercase font-bold text-[#F27C36] block mb-1">
-                        Vista Previa Formateada:
-                      </span>
-                      <div className="text-slate-200">
-                        <FormattedText text={editableContent.about.sobreNosotrosText2} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Cifras y Estadísticas con switch propio */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-3">
-                  <div className="flex items-center justify-between border-b border-[#394B61] pb-2">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                      Cifras Numéricas en Sobre Nosotros
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleVisibility('showAboutStats')}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center space-x-1.5 border transition cursor-pointer ${
-                        currentVisibility.showAboutStats 
-                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50' 
-                          : 'bg-slate-800 text-slate-400 border-slate-700'
-                      }`}
-                    >
-                      {currentVisibility.showAboutStats ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      <span>{currentVisibility.showAboutStats ? 'Cifras Visibles' : 'Cifras Ocultas'}</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Cifra de Clientes Satisfechos:
-                      </label>
-                      <input
-                        type="text"
-                        value={editableContent.about.clientsCount}
-                        onChange={(e) => setEditableContent({
-                          ...editableContent,
-                          about: { ...editableContent.about, clientsCount: e.target.value }
-                        })}
-                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Años de Trayectoria:
-                      </label>
-                      <input
-                        type="text"
-                        value={editableContent.about.experienceYears}
-                        onChange={(e) => setEditableContent({
-                          ...editableContent,
-                          about: { ...editableContent.about, experienceYears: e.target.value }
-                        })}
-                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sub-bloque A: Viñetas Destacadas de Qué Hacemos (Viñetas con Palomita / Check) */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[#394B61] pb-2">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#F27C36]" />
-                      <span>Viñetas Destacadas de "Qué Hacemos"</span>
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      (Ingenieros certificados Kyocera, respuesta técnica &lt; 24h, etc.)
-                    </span>
-                  </div>
-
-                  {/* Lista de viñetas actuales */}
-                  <div className="space-y-2">
-                    {(editableContent.about.queHacemosBullets || INITIAL_SITE_CONTENT.about.queHacemosBullets || []).map((bullet, bIdx) => (
-                      <div key={bIdx} className="flex items-center space-x-2 bg-[#182F4F] p-2.5 rounded-xl border border-[#394B61]">
-                        <CheckCircle2 className="w-4 h-4 text-[#F27C36] shrink-0" />
-                        <input
-                          type="text"
-                          value={bullet}
-                          onChange={(e) => {
-                            const current = [...(editableContent.about.queHacemosBullets || INITIAL_SITE_CONTENT.about.queHacemosBullets || [])];
-                            current[bIdx] = e.target.value;
-                            setEditableContent({
-                              ...editableContent,
-                              about: { ...editableContent.about, queHacemosBullets: current }
-                            });
-                          }}
-                          className="flex-1 text-xs bg-transparent text-white focus:outline-none font-medium"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveQueBullet(bIdx)}
-                          className="p-1 rounded text-rose-400 hover:text-rose-200 hover:bg-rose-950 transition cursor-pointer"
-                          title="Eliminar esta viñeta"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Input para agregar nueva viñeta */}
-                  <div className="flex items-center space-x-2 pt-1">
-                    <input
-                      type="text"
-                      value={newQueBulletInput}
-                      onChange={(e) => setNewQueBulletInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddQueBullet();
+                        rows={3}
+                        value={editableContent.about.queHacemosText}
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: { ...editableContent.about, queHacemosText: e.target.value }
+                          })
                         }
-                      }}
-                      placeholder="Nueva viñeta para Qué Hacemos..."
-                      className="flex-1 text-xs bg-[#000000] text-white px-3 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddQueBullet}
-                      className="px-3.5 py-2 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-xs font-bold transition flex items-center space-x-1 cursor-pointer shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Agregar</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Sub-bloque B: Chips / Etiquetas de Servicios */}
-                <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[#394B61] pb-2">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
-                      <Tag className="w-4 h-4 text-[#F27C36]" />
-                      <span>Etiquetas de Servicios (Chips debajo de Qué Hacemos)</span>
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      (Renta Dedicada, Venta Hardware, Tóner Original, etc.)
-                    </span>
+                        placeholder="Ofrecemos opciones de renta y venta de impresoras y equipos multifuncionales. Te orientamos para identificar el equipo que mejor se adapte a tus necesidades."
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                      />
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    {(editableContent.about.queHacemosChips || INITIAL_SITE_CONTENT.about.queHacemosChips || []).map((chip, cIdx) => (
-                      <span
-                        key={cIdx}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-[#182F4F] border border-[#394B61] text-xs text-white"
-                      >
-                        <span>{chip}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveChip(cIdx)}
-                          className="hover:text-rose-400 transition cursor-pointer ml-1"
-                          title="Eliminar etiqueta"
+                  {/* Tarjetas Renta de equipos y Venta de equipos */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                    {(editableContent.about.queHacemosModalities &&
+                    editableContent.about.queHacemosModalities.length > 0
+                      ? editableContent.about.queHacemosModalities
+                      : INITIAL_SITE_CONTENT.about.queHacemosModalities || []
+                    )
+                      .slice(0, 2)
+                      .map((modality, mIdx) => (
+                        <div
+                          key={modality.id || mIdx}
+                          className="p-3.5 rounded-2xl bg-[#182F4F] border border-[#394B61] space-y-2.5"
                         >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#F27C36]">
+                              Modalidad {mIdx + 1}
+                            </span>
+                            <span className="text-[10px] text-slate-300 font-mono">
+                              {mIdx === 0 ? 'Icono: Flechas circulares' : 'Icono: Carrito de compras'}
+                            </span>
+                          </div>
 
-                  <div className="flex items-center space-x-2 pt-1">
-                    <input
-                      type="text"
-                      value={newChipInput}
-                      onChange={(e) => setNewChipInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddChip();
-                        }
-                      }}
-                      placeholder="Nueva etiqueta (ej: Arrendamiento Puro)..."
-                      className="flex-1 text-xs bg-[#000000] text-white px-3 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddChip}
-                      className="px-3.5 py-2 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-xs font-bold transition flex items-center space-x-1 cursor-pointer shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Agregar Etiqueta</span>
-                    </button>
+                          <div>
+                            <label className="block text-[10px] text-slate-300 font-bold mb-1">
+                              Título de Tarjeta:
+                            </label>
+                            <input
+                              type="text"
+                              value={modality.title}
+                              onChange={(e) => {
+                                const currentMods = [
+                                  ...(editableContent.about.queHacemosModalities &&
+                                  editableContent.about.queHacemosModalities.length > 0
+                                    ? editableContent.about.queHacemosModalities
+                                    : INITIAL_SITE_CONTENT.about.queHacemosModalities || [])
+                                ];
+                                currentMods[mIdx] = { ...currentMods[mIdx], title: e.target.value };
+                                setEditableContent({
+                                  ...editableContent,
+                                  about: { ...editableContent.about, queHacemosModalities: currentMods }
+                                });
+                              }}
+                              className="w-full text-xs font-bold bg-[#000000] text-white px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] text-slate-300 font-bold mb-1">
+                              Descripción:
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={modality.description}
+                              onChange={(e) => {
+                                const currentMods = [
+                                  ...(editableContent.about.queHacemosModalities &&
+                                  editableContent.about.queHacemosModalities.length > 0
+                                    ? editableContent.about.queHacemosModalities
+                                    : INITIAL_SITE_CONTENT.about.queHacemosModalities || [])
+                                ];
+                                currentMods[mIdx] = { ...currentMods[mIdx], description: e.target.value };
+                                setEditableContent({
+                                  ...editableContent,
+                                  about: { ...editableContent.about, queHacemosModalities: currentMods }
+                                });
+                              }}
+                              className="w-full text-xs bg-[#000000] text-slate-200 px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                            />
+                          </div>
+                        </div>
+                      ))}
                   </div>
                 </div>
 
-                {/* Sub-bloque C: 3 Tarjetas de Pilares Corporativos */}
+                {/* 3. Bloque "Cómo trabajamos" + 3 Tarjetas de Beneficios */}
                 <div className="p-4 rounded-2xl bg-[#000000]/60 border border-[#394B61] space-y-4">
                   <div className="border-b border-[#394B61] pb-2">
-                    <span className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center space-x-2">
+                    <span className="text-xs font-bold text-[#F27C36] uppercase tracking-wider flex items-center space-x-2">
                       <ShieldCheck className="w-4 h-4 text-[#F27C36]" />
-                      <span>3 Tarjetas de Pilares Corporativos (Parte Inferior de la Sección)</span>
+                      <span>3. Subsección "Cómo trabajamos" (3 Tarjetas de Atención)</span>
                     </span>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Edite los títulos y descripciones de las 3 tarjetas: Certificación Japón, Cerámicos ECOSYS y Hub San Luis Potosí.
+                      Edita el encabezado, la introducción y las 3 tarjetas: Atención directa, Equipos confiables y Cotización a tu medida.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || []).map((pillar, pIdx) => (
-                      <div key={pIdx} className="p-3.5 rounded-2xl bg-[#182F4F] border border-[#394B61] space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#F27C36]">
-                            Pilar {pIdx + 1}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {pillar.icon === 'award' ? 'Certificación' : pillar.icon === 'cpu' ? 'Tecnología' : 'Logística'}
-                          </span>
-                        </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Encabezado del Bloque
+                      </label>
+                      <input
+                        type="text"
+                        value={
+                          editableContent.about.comoTrabajamosTitle ??
+                          editableContent.about.sobreNosotrosTitle ??
+                          'Cómo trabajamos'
+                        }
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: {
+                              ...editableContent.about,
+                              comoTrabajamosTitle: e.target.value,
+                              sobreNosotrosTitle: e.target.value
+                            }
+                          })
+                        }
+                        placeholder="Cómo trabajamos"
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                      />
+                    </div>
 
-                        <div>
-                          <label className="block text-[10px] text-slate-300 font-bold mb-1">
-                            Título del Pilar:
-                          </label>
-                          <input
-                            type="text"
-                            value={pillar.title}
-                            onChange={(e) => {
-                              const currentPillars = [...(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || [])];
-                              currentPillars[pIdx] = { ...currentPillars[pIdx], title: e.target.value };
-                              setEditableContent({
-                                ...editableContent,
-                                about: { ...editableContent.about, pillars: currentPillars }
-                              });
-                            }}
-                            className="w-full text-xs font-bold bg-[#000000] text-white px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
-                          />
-                        </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Texto Introductorio
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={
+                          editableContent.about.comoTrabajamosText ??
+                          editableContent.about.sobreNosotrosText1 ??
+                          ''
+                        }
+                        onChange={(e) =>
+                          setEditableContent({
+                            ...editableContent,
+                            about: {
+                              ...editableContent.about,
+                              comoTrabajamosText: e.target.value,
+                              sobreNosotrosText1: e.target.value
+                            }
+                          })
+                        }
+                        placeholder="En LUMESA buscamos mantener una comunicación cercana y directa con nuestros clientes."
+                        className="w-full text-xs sm:text-sm bg-[#000000] text-white px-3.5 py-2.5 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                      />
+                    </div>
+                  </div>
 
-                        <div>
-                          <label className="block text-[10px] text-slate-300 font-bold mb-1">
-                            Descripción:
-                          </label>
-                          <textarea
-                            rows={3}
-                            value={pillar.description}
-                            onChange={(e) => {
-                              const currentPillars = [...(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || [])];
-                              currentPillars[pIdx] = { ...currentPillars[pIdx], description: e.target.value };
-                              setEditableContent({
-                                ...editableContent,
-                                about: { ...editableContent.about, pillars: currentPillars }
-                              });
-                            }}
-                            className="w-full text-xs bg-[#000000] text-slate-200 px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
-                          />
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                    {(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || [])
+                      .slice(0, 3)
+                      .map((pillar, pIdx) => (
+                        <div key={pillar.id || pIdx} className="p-3.5 rounded-2xl bg-[#182F4F] border border-[#394B61] space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#F27C36]">
+                              Tarjeta {pIdx + 1}
+                            </span>
+                            <span className="text-[10px] text-slate-300 font-mono">
+                              {pIdx === 0 ? 'Atención' : pIdx === 1 ? 'Equipos' : 'Cotización'}
+                            </span>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] text-slate-300 font-bold mb-1">
+                              Título:
+                            </label>
+                            <input
+                              type="text"
+                              value={pillar.title}
+                              onChange={(e) => {
+                                const currentPillars = [
+                                  ...(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || [])
+                                ];
+                                currentPillars[pIdx] = { ...currentPillars[pIdx], title: e.target.value };
+                                setEditableContent({
+                                  ...editableContent,
+                                  about: { ...editableContent.about, pillars: currentPillars }
+                                });
+                              }}
+                              className="w-full text-xs font-bold bg-[#000000] text-white px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] text-slate-300 font-bold mb-1">
+                              Descripción:
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={pillar.description}
+                              onChange={(e) => {
+                                const currentPillars = [
+                                  ...(editableContent.about.pillars || INITIAL_SITE_CONTENT.about.pillars || [])
+                                ];
+                                currentPillars[pIdx] = { ...currentPillars[pIdx], description: e.target.value };
+                                setEditableContent({
+                                  ...editableContent,
+                                  about: { ...editableContent.about, pillars: currentPillars }
+                                });
+                              }}
+                              className="w-full text-xs bg-[#000000] text-slate-200 px-2.5 py-2 rounded-xl border border-[#394B61] focus:outline-none focus:border-[#F27C36] leading-relaxed"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
                   </div>
                 </div>
               </div>
