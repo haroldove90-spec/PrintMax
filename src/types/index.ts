@@ -6,6 +6,7 @@ export type AppSection =
   | 'software'
   | 'tienda'
   | 'contacto'
+  | 'mi_cuenta'
   | 'admin';
 
 export type ProductCategory = 
@@ -93,6 +94,7 @@ export type OrderStatus =
 
 export interface OrderDetails {
   orderId: string;
+  customerId?: string;
   customerName: string;
   companyName: string;
   rfc: string;
@@ -203,6 +205,28 @@ export interface AdminUser {
   email: string;
   role: AdminRole;
   roleLabel: string;
+}
+
+export interface CustomerProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  companyName?: string;
+  rfc?: string;
+  taxRegime?: string;
+  cfdiUse?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  createdAt?: string;
+}
+
+export interface AdminCustomerSummary extends CustomerProfile {
+  ordersCount: number;
+  totalSpent: number;
+  lastOrderDate?: string;
 }
 
 export interface ContentVisibility {

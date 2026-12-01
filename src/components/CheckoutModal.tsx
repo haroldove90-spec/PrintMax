@@ -24,7 +24,7 @@ import {
   Sparkles,
   Tag
 } from 'lucide-react';
-import { CartItem, OrderDetails, PaymentConfig, DiscountCoupon } from '../types';
+import { CartItem, OrderDetails, PaymentConfig, DiscountCoupon, CustomerProfile } from '../types';
 import {
   calculateOrderTotals,
   validateAndApplyCoupon,
@@ -45,6 +45,7 @@ interface CheckoutModalProps {
   whatsappPhone?: string;
   appliedCouponCode?: string;
   onApplyCoupon?: (code: string) => void;
+  customer?: CustomerProfile | null;
 }
 
 type CheckoutStage = 'datos' | 'resumen' | 'pago' | 'confirmacion';
@@ -87,7 +88,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   coupons = [],
   whatsappPhone,
   appliedCouponCode = '',
-  onApplyCoupon
+  onApplyCoupon,
+  customer = null
 }) => {
   const [stage, setStage] = useState<CheckoutStage>('datos');
   const [couponInput, setCouponInput] = useState(appliedCouponCode);
@@ -170,8 +172,34 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setMpError(null);
       setMpCheckoutUrl(null);
       setPaymentMethod(paymentConfig?.mercadoPago?.enabled !== false ? 'mercadopago' : 'spei');
+
+      if (customer) {
+        setContactData({
+          fullName: customer.fullName || '',
+          email: customer.email || '',
+          phone: customer.phone || ''
+        });
+        setShippingData((prev) => ({
+          ...prev,
+          street: customer.address || prev.street,
+          postalCode: customer.postalCode || prev.postalCode,
+          city: customer.city || prev.city || 'San Luis Potosí',
+          state: customer.state || prev.state || 'San Luis Potosí'
+        }));
+        const hasBilling = Boolean(customer.rfc && customer.rfc.trim());
+        setNeedsInvoice(hasBilling);
+        setInvoiceData({
+          rfc: customer.rfc || '',
+          razonSocial: customer.companyName || '',
+          taxRegime: customer.taxRegime || '',
+          cfdiUse: customer.cfdiUse || '',
+          billingName: customer.fullName || '',
+          billingPhone: customer.phone || '',
+          billingEmail: customer.email || ''
+        });
+      }
     }
-  }, [isOpen, paymentConfig?.mercadoPago?.enabled]);
+  }, [isOpen, paymentConfig?.mercadoPago?.enabled, customer]);
 
   // Check Mercado Pago server readiness when entering the payment stage
   useEffect(() => {
@@ -476,6 +504,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     const baseOrder: OrderDetails = {
       orderId: orderNumber,
+      customerId: customer?.id,
       customerName: contactData.fullName.trim(),
       companyName: needsInvoice ? invoiceData.razonSocial.trim() : contactData.fullName.trim(),
       rfc: needsInvoice ? invoiceData.rfc.trim().toUpperCase() : '',

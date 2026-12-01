@@ -447,6 +447,7 @@ export async function fetchOrdersFromSupabase(): Promise<OrderDetails[] | null> 
     if (Array.isArray(data)) {
       return data.map((item: any) => ({
         orderId: item.order_id || item.orderId || item.id,
+        customerId: item.customer_id || item.customerId || undefined,
         customerName: item.customer_name || item.customerName,
         companyName: item.company_name || item.companyName,
         rfc: item.rfc,
@@ -522,6 +523,7 @@ export async function saveOrderToSupabase(order: OrderDetails): Promise<boolean>
 
     const fullRow = {
       ...baseRow,
+      customer_id: order.customerId || null,
       mp_preference_id: order.mpPreferenceId || null,
       mp_payment_id: order.mpPaymentId || null,
       mp_status: order.mpStatus || null

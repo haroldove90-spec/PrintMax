@@ -93,7 +93,8 @@ import {
   CoverageConfig,
   ProductListingType,
   ContactLead,
-  ContactLeadStatus
+  ContactLeadStatus,
+  AdminCustomerSummary
 } from '../../types';
 import { getProductListingType, getListingTypeLabel, formatWhatsAppPhone, normalizeSupabaseStorageUrl } from '../../utils/productHelpers';
 import {
@@ -109,6 +110,7 @@ import { FormattedText } from '../FormattedText';
 
 interface AdminDashboardProps {
   currentUser: AdminUser;
+  adminToken?: string | null;
   onLogout: () => void;
   onExitToPublicSite: () => void;
   products: Product[];
@@ -142,6 +144,7 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   currentUser,
+  adminToken = null,
   onLogout,
   onExitToPublicSite,
   products,
@@ -175,6 +178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           { id: 'productos', label: 'Catálogo de Productos', icon: Package },
           { id: 'categorias', label: 'Categorías Tienda', icon: Tag },
           { id: 'pedidos', label: 'Pedidos Recibidos', icon: ShoppingBag },
+          { id: 'clientes', label: 'Clientes Registrados', icon: Users },
           { id: 'pagos', label: 'Mercado Pago & Cobros', icon: CreditCard }
         ]
       : []),
@@ -209,6 +213,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   }, [activeTab]);
 
   const [productSearch, setProductSearch] = useState('');
+
+  // Registered Customers directory state (server-verified admin endpoint)
+  const [registeredCustomers, setRegisteredCustomers] = useState<AdminCustomerSummary[]>([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [customersError, setCustomersError] = useState<string | null>(null);
+  const [customerSearch, setCustomerSearch] = useState('');
+
+  const fetchRegisteredCustomers = React.useCallback(async () => {
+    if (!adminToken) {
+      setCustomersError(
+        'Vuelve a iniciar sesión como administrador para consultar la lista protegida de clientes.'
+      );
+      return;
+    }
+    setLoadingCustomers(true);
+    setCustomersError(null);
+    try {
+      const res = await fetch('/api/customer?action=admin_list', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${adminToken}`
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCustomersError(
+          data.error || 'No se pudo cargar el directorio de clientes registrados.'
+        );
+        return;
+      }
+      setRegisteredCustomers(Array.isArray(data.customers) ? data.customers : []);
+    } catch {
+      setCustomersError('Error de conexión al consultar clientes registrados.');
+    } finally {
+      setLoadingCustomers(false);
+    }
+  }, [adminToken]);
+
+  React.useEffect(() => {
+    if (activeTab === 'clientes') {
+      fetchRegisteredCustomers();
+    }
+  }, [activeTab, fetchRegisteredCustomers]);
   const [productCategoryFilter, setProductCategoryFilter] = useState<string>('todos');
   const [productStatusFilter, setProductStatusFilter] = useState<'todos' | 'activos' | 'desactivados'>('todos');
   const [productModalityFilter, setProductModalityFilter] = useState<'todos' | ProductListingType>('todos');
@@ -6105,6 +6152,215 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </pre>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* TAB 4B: CLIENTES REGISTRADOS (PORTAL DE CLIENTES) */}
+        {/* ========================================================= */}
+        {activeTab === 'clientes' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-black text-white flex items-center gap-2.5">
+                  <Users className="w-6 h-6 text-[#F27C36]" />
+                  <span>Clientes Registrados</span>
+                </h2>
+                <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+                  Directorio de cuentas de clientes del portal «Mi Cuenta LUMESA», datos fiscales y volumen de compras.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchRegisteredCustomers}
+                disabled={loadingCustomers}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#182F4F] hover:bg-[#1e3a5f] border border-[#394B61] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${loadingCustomers ? 'animate-spin' : ''}`} />
+                <span>{loadingCustomers ? 'Actualizando...' : 'Actualizar Lista'}</span>
+              </button>
+            </div>
+
+            {/* KPIs */}
+            {(() => {
+              const totalCustomers = registeredCustomers.length;
+              const activeBuyers = registeredCustomers.filter((c) => c.ordersCount > 0).length;
+              const totalRevenue = registeredCustomers.reduce((acc, c) => acc + (c.totalSpent || 0), 0);
+              const q = customerSearch.trim().toLowerCase();
+              const filtered = registeredCustomers.filter((c) => {
+                if (!q) return true;
+                return (
+                  c.fullName.toLowerCase().includes(q) ||
+                  c.email.toLowerCase().includes(q) ||
+                  (c.phone || '').toLowerCase().includes(q) ||
+                  (c.companyName || '').toLowerCase().includes(q) ||
+                  (c.rfc || '').toLowerCase().includes(q) ||
+                  (c.city || '').toLowerCase().includes(q)
+                );
+              });
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="p-5 rounded-2xl bg-[#111C2D] border border-[#243957]">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Total Clientes Registrados
+                      </p>
+                      <p className="text-3xl font-black text-white mt-1.5">{totalCustomers}</p>
+                    </div>
+                    <div className="p-5 rounded-2xl bg-[#111C2D] border border-[#243957]">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Clientes con Pedidos
+                      </p>
+                      <p className="text-3xl font-black text-[#F27C36] mt-1.5">{activeBuyers}</p>
+                    </div>
+                    <div className="p-5 rounded-2xl bg-[#111C2D] border border-[#243957]">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Compras Acumuladas
+                      </p>
+                      <p className="text-3xl font-black text-emerald-400 mt-1.5">
+                        ${totalRevenue.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Buscador */}
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      placeholder="Buscar por nombre, correo, teléfono, empresa, RFC o ciudad..."
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B1526] border border-[#243957] text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#F27C36]"
+                    />
+                  </div>
+
+                  {customersError && (
+                    <div className="p-4 rounded-2xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs sm:text-sm flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold">Atención al consultar clientes</p>
+                        <p className="mt-0.5 text-amber-100/90">{customersError}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {loadingCustomers ? (
+                    <div className="p-12 rounded-3xl bg-[#111C2D] border border-[#243957] text-center space-y-3">
+                      <Loader2 className="w-7 h-7 text-[#F27C36] animate-spin mx-auto" />
+                      <p className="text-sm text-slate-300">Cargando clientes registrados desde Supabase...</p>
+                    </div>
+                  ) : filtered.length === 0 ? (
+                    <div className="p-12 rounded-3xl bg-[#111C2D] border border-[#243957] text-center space-y-2">
+                      <Users className="w-8 h-8 text-slate-500 mx-auto" />
+                      <p className="text-sm font-bold text-white">
+                        {registeredCustomers.length === 0
+                          ? 'Aún no hay clientes registrados'
+                          : 'No se encontraron clientes con esa búsqueda'}
+                      </p>
+                      <p className="text-xs text-slate-400 max-w-md mx-auto">
+                        {registeredCustomers.length === 0
+                          ? 'Cuando los compradores creen su cuenta desde «Mi Cuenta» o al iniciar un pedido, aparecerán aquí automáticamente.'
+                          : 'Intenta con otro nombre, correo o RFC.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {filtered.map((cust) => {
+                        const cleanPhone = cust.phone ? formatWhatsAppPhone(cust.phone) : '';
+                        return (
+                          <div
+                            key={cust.id}
+                            className="p-5 rounded-2xl bg-[#111C2D] border border-[#243957] hover:border-[#F27C36]/50 transition space-y-3"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <h3 className="text-base font-bold text-white truncate">
+                                  {cust.fullName}
+                                </h3>
+                                {cust.companyName && (
+                                  <p className="text-xs text-[#F27C36] font-semibold flex items-center gap-1.5 mt-0.5 truncate">
+                                    <Building2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="truncate">{cust.companyName}</span>
+                                  </p>
+                                )}
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="inline-block px-2.5 py-1 rounded-lg bg-[#182F4F] border border-[#394B61] text-[11px] font-bold text-white">
+                                  {cust.ordersCount} {cust.ordersCount === 1 ? 'pedido' : 'pedidos'}
+                                </span>
+                                <p className="text-xs font-bold text-emerald-400 mt-1">
+                                  ${(cust.totalSpent || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300 pt-2 border-t border-[#1E3352]">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="truncate">{cust.email}</span>
+                              </div>
+                              {cust.phone && (
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="truncate">{cust.phone}</span>
+                                </div>
+                              )}
+                              {cust.rfc && (
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="font-mono text-[11px] truncate">RFC: {cust.rfc}</span>
+                                </div>
+                              )}
+                              {(cust.city || cust.state) && (
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span className="truncate">
+                                    {[cust.city, cust.state].filter(Boolean).join(', ')}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1E3352] text-[11px] text-slate-400">
+                              <span>
+                                Registro:{' '}
+                                {cust.createdAt
+                                  ? new Date(cust.createdAt).toLocaleDateString('es-MX', {
+                                      year: 'numeric',
+                                      month: 'short',
+                                      day: 'numeric'
+                                    })
+                                  : '—'}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <a
+                                  href={`mailto:${cust.email}`}
+                                  className="px-2.5 py-1 rounded-lg bg-[#0B1526] hover:bg-[#182F4F] border border-[#243957] text-slate-200 font-semibold transition"
+                                >
+                                  Correo
+                                </a>
+                                {cleanPhone && (
+                                  <a
+                                    href={`https://wa.me/${cleanPhone}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold transition"
+                                  >
+                                    WhatsApp
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
 

@@ -32,7 +32,8 @@ import {
   ContentVisibility,
   FooterConfig,
   ContactLead,
-  ContactLeadStatus
+  ContactLeadStatus,
+  CustomerProfile
 } from './types';
 import { formatWhatsAppPhone } from './utils/productHelpers';
 import { 
@@ -68,6 +69,8 @@ const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard').th
 const AdminLoginModal = lazy(() => import('./components/admin/AdminLoginModal').then((m) => ({ default: m.AdminLoginModal })));
 const ProductFormModal = lazy(() => import('./components/admin/ProductFormModal').then((m) => ({ default: m.ProductFormModal })));
 const OrderDetailModal = lazy(() => import('./components/admin/OrderDetailModal').then((m) => ({ default: m.OrderDetailModal })));
+const CustomerAuthModal = lazy(() => import('./components/CustomerAuthModal').then((m) => ({ default: m.CustomerAuthModal })));
+const CustomerAccountSection = lazy(() => import('./components/CustomerAccountSection').then((m) => ({ default: m.CustomerAccountSection })));
 
 const SectionLoader: React.FC = () => (
   <div className="min-h-[45vh] flex items-center justify-center bg-white">
@@ -85,7 +88,8 @@ export default function App() {
       'hardware', 
       'software', 
       'tienda', 
-      'contacto'
+      'contacto',
+      'mi_cuenta'
     ];
     try {
       const hash = window.location.hash.replace('#', '') as AppSection;
@@ -195,7 +199,14 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
   const currentUserRef = useRef<AdminUser | null>(null);
-  const [, setAdminSessionToken] = useState<string | null>(null);
+  const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
+
+  // Customer Portal session (memory-only token for security)
+  const [currentCustomer, setCurrentCustomer] = useState<CustomerProfile | null>(null);
+  const [customerToken, setCustomerToken] = useState<string | null>(null);
+  const [isCustomerAuthOpen, setIsCustomerAuthOpen] = useState(false);
+  const [customerAuthMode, setCustomerAuthMode] = useState<'login' | 'register'>('login');
+  const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] = useState(false);
 
   const [contactLeads, setContactLeads] = useState<ContactLead[]>(() => {
     try {
@@ -542,6 +553,7 @@ export default function App() {
         'software', 
         'tienda', 
         'contacto',
+        'mi_cuenta',
         'admin'
       ];
       if (validSections.includes(hash)) {
@@ -704,6 +716,12 @@ export default function App() {
 
   const handleProceedToCheckout = () => {
     setIsCartOpen(false);
+    if (!currentCustomer || !customerToken) {
+      setPendingCheckoutAfterAuth(true);
+      setCustomerAuthMode('login');
+      setIsCustomerAuthOpen(true);
+      return;
+    }
     setIsCheckoutOpen(true);
   };
 
@@ -948,6 +966,7 @@ export default function App() {
     software: 'Software Kyocera',
     tienda: 'Equipos de Impresión',
     contacto: 'Contacto & Asesoría Directa',
+    mi_cuenta: 'Mi Cuenta LUMESA',
     admin: 'Panel de Control (Admin Autoadministrable)'
   };
 
@@ -967,6 +986,16 @@ export default function App() {
           onOpenAdmin={() => requestAdminAccess()}
           onSelectRoleAndOpenAdmin={(role) => requestAdminAccess(role)}
           currentUser={currentUser}
+          currentCustomer={currentCustomer}
+          onOpenCustomerAccount={() => {
+            if (currentCustomer) {
+              navigateToSection('mi_cuenta');
+            } else {
+              setPendingCheckoutAfterAuth(false);
+              setCustomerAuthMode('login');
+              setIsCustomerAuthOpen(true);
+            }
+          }}
           showSoftware={siteContent.visibility?.showSoftwareSection ?? false}
           onSearchCatalog={(query) => {
             setSearchQuery(query);
@@ -1139,12 +1168,36 @@ export default function App() {
         )}
 
         {/* ========================================================= */}
+        {/* 8B. SECCIÓN INDEPENDIENTE: MI CUENTA (PORTAL DE CLIENTES) */}
+        {/* ========================================================= */}
+        {activeSection === 'mi_cuenta' && (
+          <CustomerAccountSection
+            customer={currentCustomer}
+            token={customerToken}
+            onOpenAuth={(mode) => {
+              setPendingCheckoutAfterAuth(false);
+              setCustomerAuthMode(mode || 'login');
+              setIsCustomerAuthOpen(true);
+            }}
+            onProfileUpdated={(updated) => setCurrentCustomer(updated)}
+            onLogout={() => {
+              setCurrentCustomer(null);
+              setCustomerToken(null);
+              navigateToSection('inicio');
+            }}
+            onNavigate={navigateToSection}
+            whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
+          />
+        )}
+
+        {/* ========================================================= */}
         {/* 9. SECCIÓN INDEPENDIENTE: PANEL DE CONTROL ADMINISTRATIVO */}
         {/* ========================================================= */}
         {activeSection === 'admin' && (
           currentUser ? (
             <AdminDashboard
               currentUser={currentUser}
+              adminToken={adminSessionToken}
               onLogout={() => {
                 currentUserRef.current = null;
                 setCurrentUser(null);
@@ -1262,6 +1315,30 @@ export default function App() {
             whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
             appliedCouponCode={appliedCouponCode}
             onApplyCoupon={setAppliedCouponCode}
+            customer={currentCustomer}
+          />
+        )}
+
+        {isCustomerAuthOpen && (
+          <CustomerAuthModal
+            isOpen={isCustomerAuthOpen}
+            onClose={() => {
+              setIsCustomerAuthOpen(false);
+              setPendingCheckoutAfterAuth(false);
+            }}
+            initialMode={customerAuthMode}
+            fromCheckout={pendingCheckoutAfterAuth}
+            onAuthSuccess={(customer, token) => {
+              setCurrentCustomer(customer);
+              setCustomerToken(token);
+              setIsCustomerAuthOpen(false);
+              if (pendingCheckoutAfterAuth) {
+                setPendingCheckoutAfterAuth(false);
+                setIsCheckoutOpen(true);
+              } else {
+                navigateToSection('mi_cuenta');
+              }
+            }}
           />
         )}
 

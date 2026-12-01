@@ -247,6 +247,329 @@ GRANT EXECUTE ON FUNCTION public.verify_admin_login(TEXT, TEXT) TO anon, authent
 --   updated_at = timezone('utc'::text, now());
 
 -- ==============================================================================
+-- 5B. TABLA: customers (Rol Cliente: registro, perfil, envío, CFDI e historial)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.customers (
+  id TEXT PRIMARY KEY DEFAULT ('cli-' || replace(gen_random_uuid()::text, '-', '')),
+  full_name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  company_name TEXT DEFAULT '',
+  rfc TEXT DEFAULT '',
+  tax_regime TEXT DEFAULT '',
+  cfdi_use TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  city TEXT DEFAULT 'San Luis Potosí',
+  state TEXT DEFAULT 'San Luis Potosí',
+  postal_code TEXT DEFAULT '',
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS customer_id TEXT;
+CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON public.orders (customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_email_lower ON public.orders (lower(email));
+
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.customers FROM anon, authenticated;
+
+-- 1) Registro seguro de nuevo cliente
+CREATE OR REPLACE FUNCTION public.register_customer(
+  p_full_name TEXT,
+  p_email TEXT,
+  p_password TEXT,
+  p_phone TEXT,
+  p_company_name TEXT DEFAULT ''
+)
+RETURNS TABLE (
+  id TEXT,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  company_name TEXT,
+  rfc TEXT,
+  tax_regime TEXT,
+  cfdi_use TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  created_at TIMESTAMP WITH TIME ZONE
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_email TEXT := lower(trim(p_email));
+  v_id TEXT := 'cli-' || replace(gen_random_uuid()::text, '-', '');
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.customers c WHERE lower(c.email) = v_email) THEN
+    RAISE EXCEPTION 'EMAIL_ALREADY_EXISTS';
+  END IF;
+
+  INSERT INTO public.customers (
+    id, full_name, email, password_hash, phone, company_name
+  ) VALUES (
+    v_id,
+    trim(p_full_name),
+    v_email,
+    extensions.crypt(p_password, extensions.gen_salt('bf', 10)),
+    trim(COALESCE(p_phone, '')),
+    trim(COALESCE(p_company_name, ''))
+  );
+
+  RETURN QUERY
+  SELECT c.id, c.full_name, c.email, c.phone, c.company_name, c.rfc, c.tax_regime, c.cfdi_use, c.address, c.city, c.state, c.postal_code, c.created_at
+  FROM public.customers c
+  WHERE c.id = v_id;
+END;
+$$;
+
+-- 2) Inicio de sesión de cliente
+CREATE OR REPLACE FUNCTION public.verify_customer_login(
+  p_email TEXT,
+  p_password TEXT
+)
+RETURNS TABLE (
+  id TEXT,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  company_name TEXT,
+  rfc TEXT,
+  tax_regime TEXT,
+  cfdi_use TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  created_at TIMESTAMP WITH TIME ZONE
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT c.id, c.full_name, c.email, c.phone, c.company_name, c.rfc, c.tax_regime, c.cfdi_use, c.address, c.city, c.state, c.postal_code, c.created_at
+  FROM public.customers c
+  WHERE c.active = true
+    AND lower(c.email) = lower(trim(p_email))
+    AND c.password_hash = extensions.crypt(p_password, c.password_hash)
+  LIMIT 1;
+END;
+$$;
+
+-- 3) Consultar perfil del cliente
+CREATE OR REPLACE FUNCTION public.get_customer_profile(p_customer_id TEXT)
+RETURNS TABLE (
+  id TEXT,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  company_name TEXT,
+  rfc TEXT,
+  tax_regime TEXT,
+  cfdi_use TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  created_at TIMESTAMP WITH TIME ZONE
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT c.id, c.full_name, c.email, c.phone, c.company_name, c.rfc, c.tax_regime, c.cfdi_use, c.address, c.city, c.state, c.postal_code, c.created_at
+  FROM public.customers c
+  WHERE c.id = p_customer_id AND c.active = true
+  LIMIT 1;
+END;
+$$;
+
+-- 4) Actualizar perfil, dirección y datos fiscales CFDI del cliente
+CREATE OR REPLACE FUNCTION public.update_customer_profile(
+  p_customer_id TEXT,
+  p_full_name TEXT,
+  p_phone TEXT,
+  p_company_name TEXT,
+  p_rfc TEXT,
+  p_tax_regime TEXT,
+  p_cfdi_use TEXT,
+  p_address TEXT,
+  p_city TEXT,
+  p_state TEXT,
+  p_postal_code TEXT
+)
+RETURNS TABLE (
+  id TEXT,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  company_name TEXT,
+  rfc TEXT,
+  tax_regime TEXT,
+  cfdi_use TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  created_at TIMESTAMP WITH TIME ZONE
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.customers
+  SET
+    full_name = trim(p_full_name),
+    phone = trim(COALESCE(p_phone, '')),
+    company_name = trim(COALESCE(p_company_name, '')),
+    rfc = upper(trim(COALESCE(p_rfc, ''))),
+    tax_regime = trim(COALESCE(p_tax_regime, '')),
+    cfdi_use = trim(COALESCE(p_cfdi_use, '')),
+    address = trim(COALESCE(p_address, '')),
+    city = trim(COALESCE(p_city, '')),
+    state = trim(COALESCE(p_state, '')),
+    postal_code = trim(COALESCE(p_postal_code, '')),
+    updated_at = timezone('utc'::text, now())
+  WHERE public.customers.id = p_customer_id;
+
+  RETURN QUERY
+  SELECT c.id, c.full_name, c.email, c.phone, c.company_name, c.rfc, c.tax_regime, c.cfdi_use, c.address, c.city, c.state, c.postal_code, c.created_at
+  FROM public.customers c
+  WHERE c.id = p_customer_id;
+END;
+$$;
+
+-- 5) Cambiar contraseña del cliente (validando la contraseña actual)
+CREATE OR REPLACE FUNCTION public.change_customer_password(
+  p_customer_id TEXT,
+  p_current_password TEXT,
+  p_new_password TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_updated INTEGER;
+BEGIN
+  UPDATE public.customers
+  SET
+    password_hash = extensions.crypt(p_new_password, extensions.gen_salt('bf', 10)),
+    updated_at = timezone('utc'::text, now())
+  WHERE id = p_customer_id
+    AND active = true
+    AND password_hash = extensions.crypt(p_current_password, password_hash);
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated > 0;
+END;
+$$;
+
+-- 6) Consultar únicamente los pedidos del cliente autenticado
+CREATE OR REPLACE FUNCTION public.get_customer_orders(
+  p_customer_id TEXT,
+  p_email TEXT
+)
+RETURNS SETOF public.orders
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT o.*
+  FROM public.orders o
+  WHERE o.customer_id = p_customer_id
+     OR lower(COALESCE(o.email, '')) = lower(trim(p_email))
+  ORDER BY o.created_at DESC;
+END;
+$$;
+
+-- 7) Listado de clientes registrados con resumen de compras para el Dashboard Admin
+CREATE OR REPLACE FUNCTION public.list_customers_admin()
+RETURNS TABLE (
+  id TEXT,
+  full_name TEXT,
+  email TEXT,
+  phone TEXT,
+  company_name TEXT,
+  rfc TEXT,
+  tax_regime TEXT,
+  cfdi_use TEXT,
+  address TEXT,
+  city TEXT,
+  state TEXT,
+  postal_code TEXT,
+  created_at TIMESTAMP WITH TIME ZONE,
+  orders_count BIGINT,
+  total_spent NUMERIC,
+  last_order_date TIMESTAMP WITH TIME ZONE
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    c.id,
+    c.full_name,
+    c.email,
+    c.phone,
+    c.company_name,
+    c.rfc,
+    c.tax_regime,
+    c.cfdi_use,
+    c.address,
+    c.city,
+    c.state,
+    c.postal_code,
+    c.created_at,
+    COUNT(o.order_id)::BIGINT AS orders_count,
+    COALESCE(SUM(CASE WHEN o.status <> 'cancelado' THEN o.total ELSE 0 END), 0)::NUMERIC AS total_spent,
+    MAX(o.created_at) AS last_order_date
+  FROM public.customers c
+  LEFT JOIN public.orders o
+    ON o.customer_id = c.id OR lower(COALESCE(o.email, '')) = lower(c.email)
+  GROUP BY c.id
+  ORDER BY c.created_at DESC;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.register_customer(TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.register_customer(TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.verify_customer_login(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.verify_customer_login(TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.get_customer_profile(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_customer_profile(TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.update_customer_profile(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.update_customer_profile(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.change_customer_password(TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.change_customer_password(TEXT, TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.get_customer_orders(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_customer_orders(TEXT, TEXT) TO anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.list_customers_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_customers_admin() TO anon, authenticated;
+
+-- ==============================================================================
 -- 6. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
 -- ==============================================================================
 

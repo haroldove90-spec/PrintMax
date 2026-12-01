@@ -22,14 +22,20 @@ export interface AdminLoginResult {
 
 const DEFAULT_SUPABASE_URL = 'https://mzxmiwvesflacxxerlxl.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_pvTWBDSQh30B6D-yBxUlnQ_RBEymjgM';
-
-// Ephemeral fallback signing key when ADMIN_SESSION_SECRET is not set in env
-const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 
 function getSessionSecret(): string {
   const configured = (process.env.ADMIN_SESSION_SECRET || '').trim();
-  return configured.length >= 16 ? configured : FALLBACK_SESSION_SECRET;
+  if (configured.length >= 16) return configured;
+
+  const envMaterial = [
+    process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY,
+    'lumesa-admin-session-v1'
+  ].join('|');
+
+  return crypto.createHash('sha256').update(envMaterial).digest('hex');
 }
 
 function getSupabaseServerConfig(): { url: string; key: string } {

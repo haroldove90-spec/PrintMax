@@ -13,6 +13,7 @@ import {
   authenticateAdminUser,
   verifyAdminSessionToken
 } from './server/adminAuthService';
+import customerHandler from './api/customer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +45,13 @@ async function startServer() {
       return;
     }
     res.json({ ok: true, authenticated: true, user });
+  });
+
+  // ============================================================================
+  // CUSTOMER AUTH, PROFILE & PRIVATE ORDER TRACKING API
+  // ============================================================================
+  app.all('/api/customer', async (req, res) => {
+    await customerHandler(req as any, res);
   });
 
   // ============================================================================

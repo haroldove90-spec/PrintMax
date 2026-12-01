@@ -14,9 +14,10 @@ import {
   PhoneCall,
   Globe,
   KeyRound,
-  ArrowRight
+  ArrowRight,
+  User
 } from 'lucide-react';
-import { AppSection, CartItem, AdminUser, AdminRole } from '../types';
+import { AppSection, CartItem, AdminUser, AdminRole, CustomerProfile } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -28,6 +29,8 @@ interface HeaderProps {
   onOpenAdmin: () => void;
   onSelectRoleAndOpenAdmin?: (role: AdminRole) => void;
   currentUser?: AdminUser | null;
+  currentCustomer?: CustomerProfile | null;
+  onOpenCustomerAccount?: () => void;
   showSoftware?: boolean;
   onSearchCatalog?: (query: string) => void;
 }
@@ -39,6 +42,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCart,
   onOpenAdmin,
   onSelectRoleAndOpenAdmin,
+  currentCustomer,
+  onOpenCustomerAccount,
   showSoftware = false,
   onSearchCatalog
 }) => {
@@ -318,6 +323,32 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
+            {/* Customer Account Button */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenCustomerAccount) {
+                  onOpenCustomerAccount();
+                } else {
+                  onSelectSection('mi_cuenta');
+                }
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                activeSection === 'mi_cuenta'
+                  ? 'bg-[#F47B35] text-white'
+                  : currentCustomer
+                  ? 'bg-[#1B3A63] text-white border border-[#2D5282] hover:border-[#F47B35]'
+                  : 'text-slate-100 hover:bg-white/10'
+              }`}
+              title={currentCustomer ? `Mi Cuenta: ${currentCustomer.fullName}` : 'Mi Cuenta / Iniciar Sesión'}
+              aria-label="Mi Cuenta de Cliente"
+            >
+              <User className="w-4 h-4 text-[#F47B35] shrink-0" />
+              <span className="hidden sm:inline max-w-[110px] truncate">
+                {currentCustomer ? currentCustomer.fullName.split(' ')[0] : 'Mi Cuenta'}
+              </span>
+            </button>
+
             {/* Discreet Admin access on desktop */}
             <button
               type="button"
@@ -518,6 +549,29 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <PhoneCall className={`w-4 h-4 ${activeSection === 'contacto' ? 'text-[#F27C36]' : 'text-slate-400'}`} />
               <span className={activeSection === 'contacto' ? 'text-[#F27C36] font-bold' : ''}>Contacto</span>
+            </button>
+
+            {/* Mi Cuenta (Cliente) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenCustomerAccount) {
+                  onOpenCustomerAccount();
+                } else {
+                  onSelectSection('mi_cuenta');
+                }
+                closeMobileMenu();
+              }}
+              className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition cursor-pointer ${
+                activeSection === 'mi_cuenta'
+                  ? 'bg-[#1B375B] text-white'
+                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <User className={`w-4 h-4 ${activeSection === 'mi_cuenta' ? 'text-[#F27C36]' : 'text-[#F47B35]'}`} />
+              <span className={activeSection === 'mi_cuenta' ? 'text-[#F27C36] font-bold' : ''}>
+                {currentCustomer ? `Mi Cuenta (${currentCustomer.fullName.split(' ')[0]})` : 'Mi Cuenta / Mis Pedidos'}
+              </span>
             </button>
           </div>
 
