@@ -172,7 +172,69 @@ CREATE POLICY "Permitir creacion y gestion de solicitudes de contacto"
   ON public.contact_leads FOR ALL USING (true) WITH CHECK (true);
 
 -- ==============================================================================
--- 4. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
+-- 5. TABLA: admin_users (Credenciales administrativas con contraseñas cifradas)
+-- ==============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+CREATE TABLE IF NOT EXISTS public.admin_users (
+  id TEXT PRIMARY KEY,
+  username TEXT UNIQUE NOT NULL,
+  email TEXT,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'super_admin' CHECK (role IN ('super_admin', 'admin_tienda', 'admin_web')),
+  role_label TEXT NOT NULL DEFAULT 'Super Administrador',
+  password_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.admin_users FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.verify_admin_login(
+  p_identifier TEXT,
+  p_password TEXT
+)
+RETURNS TABLE (
+  id TEXT,
+  username TEXT,
+  email TEXT,
+  full_name TEXT,
+  role TEXT,
+  role_label TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.full_name,
+    u.role,
+    u.role_label
+  FROM public.admin_users u
+  WHERE u.active = true
+    AND (
+      lower(u.username) = lower(trim(p_identifier))
+      OR lower(COALESCE(u.email, '')) = lower(trim(p_identifier))
+    )
+    AND u.password_hash = extensions.crypt(p_password, u.password_hash)
+  LIMIT 1;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.verify_admin_login(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.verify_admin_login(TEXT, TEXT) TO anon, authenticated;
+
+-- ==============================================================================
+-- 6. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
 -- ==============================================================================
 
 INSERT INTO storage.buckets (id, name, public)

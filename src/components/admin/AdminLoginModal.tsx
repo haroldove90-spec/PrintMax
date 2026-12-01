@@ -1,29 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  ShieldCheck, 
-  Store, 
-  Globe, 
+import {
+  X,
+  ShieldCheck,
+  Store,
+  Globe,
   ArrowRight,
   KeyRound,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 import { AdminRole, AdminUser } from '../../types';
-import { INITIAL_ADMIN_USERS } from '../../data/initialContent';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser: AdminUser | null;
   initialRole?: AdminRole;
-  onLogin: (user: AdminUser) => void;
+  onLogin: (user: AdminUser, token?: string) => void;
 }
-
-const ADMIN_PASSWORDS_BY_ROLE: Record<AdminRole, string[]> = {
-  super_admin: ['lumesa2026', 'lumesa-super'],
-  admin_tienda: ['lumesa2026', 'lumesa-tienda'],
-  admin_web: ['lumesa2026', 'lumesa-web']
-};
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
@@ -34,20 +28,19 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 }) => {
   const defaultRole = initialRole || currentUser?.role || 'super_admin';
   const [selectedRole, setSelectedRole] = useState<AdminRole>(defaultRole);
-  const [email, setEmail] = useState(
-    INITIAL_ADMIN_USERS.find((u) => u.role === defaultRole)?.email || 'admin@lumesa.mx'
-  );
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       const targetRole = initialRole || currentUser?.role || 'super_admin';
-      const found = INITIAL_ADMIN_USERS.find((u) => u.role === targetRole) || INITIAL_ADMIN_USERS[0];
       setSelectedRole(targetRole);
-      setEmail(found.email);
+      setIdentifier(currentUser?.email || '');
       setPassword('');
       setErrorMessage('');
+      setIsSubmitting(false);
     }
   }, [isOpen, initialRole, currentUser]);
 
@@ -56,50 +49,76 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const handleRoleSelect = (role: AdminRole) => {
     setSelectedRole(role);
     setErrorMessage('');
-    const found = INITIAL_ADMIN_USERS.find((u) => u.role === role);
-    if (found) {
-      setEmail(found.email);
-    }
   };
 
-  const handleConfirmLogin = (e: React.FormEvent) => {
+  const handleConfirmLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedPassword = password.trim();
+    const trimmedIdentifier = identifier.trim();
 
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMessage('Ingresa un correo administrativo válido.');
+    if (trimmedIdentifier.length < 2) {
+      setErrorMessage('Ingresa tu usuario o correo administrativo.');
       return;
     }
 
-    const validPasswords = ADMIN_PASSWORDS_BY_ROLE[selectedRole] || ['lumesa2026'];
-    if (!trimmedPassword || !validPasswords.includes(trimmedPassword)) {
-      setErrorMessage('Contraseña incorrecta. Verifica tu clave de acceso administrativo.');
+    if (!password) {
+      setErrorMessage('Ingresa tu contraseña de acceso administrativo.');
       return;
     }
 
-    const baseUser =
-      INITIAL_ADMIN_USERS.find((u) => u.role === selectedRole) || INITIAL_ADMIN_USERS[0];
-    onLogin({
-      ...baseUser,
-      email: trimmedEmail
-    });
-    setPassword('');
+    setIsSubmitting(true);
     setErrorMessage('');
-    onClose();
+
+    try {
+      const response = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: trimmedIdentifier,
+          password,
+          requestedRole: selectedRole
+        })
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.ok || !data?.user) {
+        setErrorMessage(
+          data?.error || 'Usuario o contraseña incorrectos. Verifica tus credenciales administrativas.'
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      onLogin(
+        {
+          id: data.user.id,
+          name: data.user.name,
+          email: data.user.email,
+          role: data.user.role,
+          roleLabel: data.user.roleLabel
+        },
+        data.token
+      );
+      setPassword('');
+      setErrorMessage('');
+      setIsSubmitting(false);
+      onClose();
+    } catch {
+      setErrorMessage('No se pudo conectar con el servidor de autenticación. Intenta de nuevo.');
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
       {/* Backdrop */}
-      <div 
+      <div
         onClick={onClose}
-        className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity" 
+        className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity"
       />
 
       {/* Centered Modal Window */}
       <div className="relative bg-[#182F4F] text-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-lg w-full flex flex-col max-h-[94vh] sm:max-h-[90vh] overflow-hidden border border-[#394B61] z-10 animate-in fade-in zoom-in-95 duration-200">
-        
         {/* Modal Header - Sticky */}
         <div className="shrink-0 bg-[#000000] px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between border-b border-[#394B61]">
           <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
@@ -111,7 +130,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 Acceso al Módulo Administrativo
               </h3>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                Gestión Autoadministrable LUMESA Kyocera
+                Gestión Autoadministrable LUMESA
               </p>
             </div>
           </div>
@@ -204,7 +223,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                       </span>
                     </div>
                     <p className="text-xs text-neutral-400 mt-0.5">
-                      Editar el slider principal, textos de Qué Hacemos, Sobre Nosotros, teléfonos y datos de contacto.
+                      Editar el slider principal, textos de Nosotros, teléfonos y datos de contacto.
                     </p>
                   </div>
                 </div>
@@ -214,14 +233,16 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <div className="space-y-3 pt-2 border-t border-neutral-800">
               <div>
                 <label className="block text-xs font-semibold text-neutral-300 mb-1">
-                  Correo Electrónico
+                  Usuario o Correo Electrónico
                 </label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
+                  autoComplete="username"
+                  placeholder="Ej. haroldo90@hotmail.com o admin_123"
+                  value={identifier}
                   onChange={(e) => {
-                    setEmail(e.target.value);
+                    setIdentifier(e.target.value);
                     setErrorMessage('');
                   }}
                   className="w-full text-xs sm:text-sm bg-neutral-900 text-white px-3.5 py-2.5 rounded-xl border border-neutral-800 focus:outline-none focus:border-blue-500"
@@ -235,7 +256,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 <input
                   type="password"
                   required
-                  autoFocus
+                  autoComplete="current-password"
                   placeholder="Ingresa la clave administrativa"
                   value={password}
                   onChange={(e) => {
@@ -260,21 +281,31 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-neutral-800 text-neutral-400 hover:text-white text-xs font-bold transition cursor-pointer"
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl border border-neutral-800 text-neutral-400 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
             >
               Cancelar
             </button>
 
             <button
               type="submit"
-              className="px-5 sm:px-6 py-2.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-xs sm:text-sm font-bold transition flex items-center space-x-2 shadow-lg cursor-pointer"
+              disabled={isSubmitting}
+              className="px-5 sm:px-6 py-2.5 rounded-xl bg-[#F27C36] hover:bg-[#d96624] text-white text-xs sm:text-sm font-bold transition flex items-center space-x-2 shadow-lg cursor-pointer disabled:opacity-60"
             >
-              <span>Ingresar al Panel</span>
-              <ArrowRight className="w-4 h-4" />
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Verificando...</span>
+                </>
+              ) : (
+                <>
+                  <span>Ingresar al Panel</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </form>
-
       </div>
     </div>
   );

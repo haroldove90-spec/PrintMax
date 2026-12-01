@@ -172,7 +172,82 @@ CREATE POLICY "Permitir creacion y gestion de solicitudes de contacto"
   ON public.contact_leads FOR ALL USING (true) WITH CHECK (true);
 
 -- ==============================================================================
--- 4. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
+-- 5. TABLA: admin_users (Credenciales administrativas con contraseñas cifradas)
+-- ==============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
+CREATE TABLE IF NOT EXISTS public.admin_users (
+  id TEXT PRIMARY KEY,
+  username TEXT UNIQUE NOT NULL,
+  email TEXT,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'super_admin' CHECK (role IN ('super_admin', 'admin_tienda', 'admin_web')),
+  role_label TEXT NOT NULL DEFAULT 'Super Administrador',
+  password_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+
+-- Proteger password_hash: ningún cliente anónimo puede leer ni alterar la tabla directamente.
+-- En el Table Editor de Supabase (rol postgres) la tabla sí es 100% visible y editable.
+REVOKE ALL ON TABLE public.admin_users FROM anon, authenticated;
+
+-- Función segura de verificación de login (valida contraseña cifrada con bcrypt sin exponer hashes)
+CREATE OR REPLACE FUNCTION public.verify_admin_login(
+  p_identifier TEXT,
+  p_password TEXT
+)
+RETURNS TABLE (
+  id TEXT,
+  username TEXT,
+  email TEXT,
+  full_name TEXT,
+  role TEXT,
+  role_label TEXT
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    u.id,
+    u.username,
+    u.email,
+    u.full_name,
+    u.role,
+    u.role_label
+  FROM public.admin_users u
+  WHERE u.active = true
+    AND (
+      lower(u.username) = lower(trim(p_identifier))
+      OR lower(COALESCE(u.email, '')) = lower(trim(p_identifier))
+    )
+    AND u.password_hash = extensions.crypt(p_password, u.password_hash)
+  LIMIT 1;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.verify_admin_login(TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.verify_admin_login(TEXT, TEXT) TO anon, authenticated;
+
+-- Ejemplo para insertar/actualizar administradores (reemplaza 'REEMPLAZA_CON_TU_CLAVE_SEGURA' antes de ejecutar):
+-- INSERT INTO public.admin_users (id, username, email, full_name, role, role_label, password_hash, active)
+-- VALUES
+--   ('admin-haroldo', 'haroldo90@hotmail.com', 'haroldo90@hotmail.com', 'Haroldo (Super Admin)', 'super_admin', 'Super Administrador', extensions.crypt('REEMPLAZA_CON_TU_CLAVE_SEGURA', extensions.gen_salt('bf', 10)), true),
+--   ('admin-123', 'admin_123', 'admin_123@lumesa.mx', 'Administrador LUMESA', 'super_admin', 'Super Administrador', extensions.crypt('REEMPLAZA_CON_TU_CLAVE_SEGURA', extensions.gen_salt('bf', 10)), true)
+-- ON CONFLICT (username) DO UPDATE SET
+--   password_hash = EXCLUDED.password_hash,
+--   active = true,
+--   updated_at = timezone('utc'::text, now());
+
+-- ==============================================================================
+-- 6. STORAGE BUCKET: product-images (Subida directa de imágenes de productos)
 -- ==============================================================================
 
 INSERT INTO storage.buckets (id, name, public)

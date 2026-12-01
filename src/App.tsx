@@ -194,15 +194,8 @@ export default function App() {
     return INITIAL_SITE_CONTENT;
   });
 
-  const [currentUser, setCurrentUser] = useState<AdminUser | null>(() => {
-    try {
-      const saved = sessionStorage.getItem('lumesa_admin_session');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState<AdminUser | null>(null);
+  const [, setAdminSessionToken] = useState<string | null>(null);
 
   const [contactLeads, setContactLeads] = useState<ContactLead[]>(() => {
     try {
@@ -260,15 +253,7 @@ export default function App() {
     } catch {}
   }, [contactLeads]);
 
-  useEffect(() => {
-    try {
-      if (currentUser) {
-        sessionStorage.setItem('lumesa_admin_session', JSON.stringify(currentUser));
-      } else {
-        sessionStorage.removeItem('lumesa_admin_session');
-      }
-    } catch {}
-  }, [currentUser]);
+  // Admin session lives strictly in memory (cleared on reload/logout)
 
   useEffect(() => {
     try {
@@ -1380,8 +1365,9 @@ export default function App() {
             }}
             currentUser={currentUser}
             initialRole={pendingAdminRole}
-            onLogin={(user) => {
+            onLogin={(user, token) => {
               setCurrentUser(user);
+              setAdminSessionToken(token || null);
               setPendingAdminRole(undefined);
               setActiveSection('admin');
               window.location.hash = 'admin';

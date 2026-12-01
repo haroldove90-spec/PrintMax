@@ -9,6 +9,10 @@ import {
   verifyAndSyncMercadoPagoPayment,
   verifyMercadoPagoWebhookSignature
 } from './server/mercadopagoService';
+import {
+  authenticateAdminUser,
+  verifyAdminSessionToken
+} from './server/adminAuthService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +23,28 @@ async function startServer() {
 
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
+
+  // ============================================================================
+  // ADMIN AUTH API ROUTES (Server-Side Credential Verification via Supabase RPC)
+  // ============================================================================
+
+  app.post('/api/admin/login', async (req, res) => {
+    const result = await authenticateAdminUser({
+      identifier: req.body?.identifier,
+      password: req.body?.password,
+      requestedRole: req.body?.requestedRole
+    });
+    res.status(result.statusCode).json(result);
+  });
+
+  app.get('/api/admin/session', (req, res) => {
+    const user = verifyAdminSessionToken(req.get('authorization'));
+    if (!user) {
+      res.status(401).json({ ok: false, authenticated: false });
+      return;
+    }
+    res.json({ ok: true, authenticated: true, user });
+  });
 
   // ============================================================================
   // MERCADO PAGO API ROUTES (Server-Side Only — Secrets Never Exposed to Browser)
