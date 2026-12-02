@@ -197,8 +197,12 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
   return result;
 }
 
+export const DEFAULT_SPLASH_LOGO_URL =
+  'https://mzxmiwvesflacxxerlxl.supabase.co/storage/v1/object/public/logos/WhatsApp%20Image%202026-12-01%20at%2018.45.15-Photoroom.png';
+
 export const INITIAL_SITE_CONTENT: SiteContent = {
   brandLogoUrl: '',
+  splashLogoUrl: DEFAULT_SPLASH_LOGO_URL,
   brandLogoSize: 'md',
   slides: normalizeHeroSlides(HERO_SLIDES),
   rentalBenefits: DEFAULT_RENTAL_BENEFITS,

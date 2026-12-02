@@ -352,6 +352,7 @@ export type BrandLogoSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 export interface SiteContent {
   _lastUpdated?: number;
   brandLogoUrl?: string;
+  splashLogoUrl?: string;
   brandLogoSize?: BrandLogoSize;
   slides: HeroSlide[];
   showTrustMetrics?: boolean;

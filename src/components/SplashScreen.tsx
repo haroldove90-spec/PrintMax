@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BrandLogoSize } from '../types';
+import { DEFAULT_SPLASH_LOGO_URL } from '../data/initialContent';
 
 interface SplashScreenProps {
   onFinish?: () => void;
@@ -61,7 +62,7 @@ function markSplashShownThisSession(): void {
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, logoUrl, logoSize = 'md' }) => {
   const [visible, setVisible] = useState<boolean>(() => !hasShownSplashThisSession());
   const [fading, setFading] = useState(false);
-  const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
+  const resolvedLogoSrc = logoUrl?.trim() || DEFAULT_SPLASH_LOGO_URL;
   const resolvedLogoSize: BrandLogoSize = SPLASH_LOGO_SIZE_MAP[logoSize] ? logoSize : 'md';
 
   useEffect(() => {
@@ -103,6 +104,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, logoUrl, l
           loading="eager"
           decoding="sync"
           fetchPriority="high"
+          referrerPolicy="no-referrer"
           className={`w-auto ${SPLASH_LOGO_SIZE_MAP[resolvedLogoSize]} object-contain select-none drop-shadow-sm`}
           onError={(e) => {
             if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {

@@ -107,6 +107,7 @@ import {
   DEFAULT_COVERAGE,
   DEFAULT_CONTACT_REASONS,
   DEFAULT_PRIVACY_NOTICE,
+  DEFAULT_SPLASH_LOGO_URL,
   normalizeHeroSlides
 } from '../../data/initialContent';
 import { FormattedText } from '../FormattedText';
@@ -294,7 +295,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [uploadingSlideImage, setUploadingSlideImage] = useState(false);
   const [slideUploadError, setSlideUploadError] = useState<string | null>(null);
   const brandLogoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const splashLogoInputRef = React.useRef<HTMLInputElement | null>(null);
   const [uploadingBrandLogo, setUploadingBrandLogo] = useState(false);
+  const [uploadingSplashLogo, setUploadingSplashLogo] = useState(false);
   const [brandLogoNotice, setBrandLogoNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [newBulletInput, setNewBulletInput] = useState('');
   const [activeSoftwareIndex, setActiveSoftwareIndex] = useState<number>(0);
@@ -693,6 +696,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setUploadingBrandLogo(false);
       if (brandLogoInputRef.current) {
         brandLogoInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSplashLogoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingSplashLogo(true);
+    setBrandLogoNotice(null);
+
+    try {
+      const res = await uploadBrandLogoToSupabase(file);
+      if (!res.url) {
+        setBrandLogoNotice({
+          type: 'error',
+          message: res.error || 'No se pudo subir el logotipo de bienvenida a Supabase Storage.'
+        });
+        return;
+      }
+
+      const updatedContent: SiteContent = {
+        ...editableContent,
+        splashLogoUrl: res.url,
+        _lastUpdated: Date.now()
+      };
+      setEditableContent(updatedContent);
+      const saved = await onSaveSiteContent(updatedContent);
+      if (saved === false) {
+        setBrandLogoNotice({
+          type: 'error',
+          message: 'El logo de bienvenida se subió a Supabase Storage, pero no se pudo actualizar site_content. Pulsa «Guardar Cambios de la Web».'
+        });
+      } else {
+        setBrandLogoNotice({
+          type: 'success',
+          message: '¡Logotipo de la pantalla de bienvenida (Splash) actualizado y guardado en Supabase!'
+        });
+      }
+    } catch {
+      setBrandLogoNotice({
+        type: 'error',
+        message: 'Error inesperado al subir el logotipo de bienvenida. Inténtalo nuevamente.'
+      });
+    } finally {
+      setUploadingSplashLogo(false);
+      if (splashLogoInputRef.current) {
+        splashLogoInputRef.current.value = '';
       }
     }
   };
@@ -3924,18 +3974,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 {/* Preview on white splash background */}
                 <div className="p-4 rounded-2xl bg-[#102540] border border-[#2C4A70] space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                      Vista Previa · Pantalla de Bienvenida (Fondo Claro)
+                      Vista Previa · Pantalla de Bienvenida (Splash)
                     </span>
-                    <span className="text-[10px] text-slate-400">
-                      PNG, SVG, JPG o WEBP (máx. 5 MB)
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        ref={splashLogoInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={handleSplashLogoFileSelected}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingSplashLogo}
+                        onClick={() => splashLogoInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded-lg bg-[#F27C36] hover:bg-[#d96726] disabled:opacity-50 text-white text-[10px] font-bold inline-flex items-center gap-1 transition cursor-pointer"
+                      >
+                        {uploadingSplashLogo ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Upload className="w-3 h-3" />
+                        )}
+                        <span>{uploadingSplashLogo ? 'Subiendo...' : 'Cambiar Logo Splash'}</span>
+                      </button>
+                    </div>
                   </div>
                   <div className="h-28 rounded-xl bg-white border border-slate-200 flex items-center justify-center px-4 overflow-hidden">
                     <img
-                      src={editableContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
-                      alt="Vista previa logotipo sobre fondo claro"
+                      src={editableContent.splashLogoUrl?.trim() || DEFAULT_SPLASH_LOGO_URL}
+                      alt="Vista previa logotipo pantalla de bienvenida"
+                      referrerPolicy="no-referrer"
                       className={`${activePreviewSizeOption.previewClass} w-auto object-contain transition-all duration-200 select-none`}
                       onError={(e) => {
                         if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
