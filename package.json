@@ -3,10 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "server.cjs",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "tsx server.ts",
-    "build": "vite build",
+    "start": "node server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist-server/server.cjs",
+    "postinstall": "node -e \"const fs=require('fs'),cp=require('child_process');if(!process.env.VERCEL&&(!fs.existsSync('dist/index.html')||!fs.existsSync('dist-server/server.cjs'))){cp.execSync('npm run build',{stdio:'inherit'});}\"",
     "preview": "vite preview",
     "clean": "rm -rf dist dist-server",
     "lint": "tsc --noEmit"
