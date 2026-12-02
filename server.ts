@@ -16,8 +16,10 @@ import {
 } from './server/adminAuthService';
 import customerHandler from './api/customer';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentDir =
+  typeof __dirname !== 'undefined'
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
 
 async function startServer() {
   const app = express();
@@ -154,12 +156,12 @@ async function startServer() {
   } else {
     const distCandidates = [
       path.resolve(process.cwd(), 'dist'),
-      path.resolve(__dirname, 'dist'),
-      path.resolve(__dirname, '..', 'dist')
+      path.resolve(currentDir, 'dist'),
+      path.resolve(currentDir, '..', 'dist')
     ];
     const distPath =
       distCandidates.find((candidate) => fs.existsSync(path.join(candidate, 'index.html'))) ||
-      path.resolve(__dirname, '..', 'dist');
+      path.resolve(currentDir, '..', 'dist');
 
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {

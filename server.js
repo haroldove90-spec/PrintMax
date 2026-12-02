@@ -1,26 +1,17 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
 
 process.env.NODE_ENV = 'production';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const compiledServerPath = path.join(__dirname, 'dist-server', 'server.mjs');
+const compiledServerPath = path.join(__dirname, 'dist-server', 'server.cjs');
 
 if (fs.existsSync(compiledServerPath)) {
-  import('./dist-server/server.mjs').catch((err) => {
-    console.error('Failed to start compiled LUMESA server:', err);
-    process.exit(1);
-  });
+  require(compiledServerPath);
 } else {
-  import('tsx/esm/api')
-    .then(({ register }) => {
-      register();
-      return import('./server.ts');
-    })
-    .catch((err) => {
-      console.error('Failed to start LUMESA server:', err);
-      process.exit(1);
-    });
+  // Fallback if Hostinger did not run npm run build before launching server.js
+  const { register } = require('tsx/cjs/api');
+  register();
+  require('./server.ts');
 }
