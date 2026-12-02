@@ -8,7 +8,8 @@ import {
   ArrowRight, 
   ShieldCheck, 
   Check, 
-  Tag
+  Tag,
+  Truck
 } from 'lucide-react';
 import { CartItem, DiscountCoupon, PaymentConfig } from '../types';
 import { calculateOrderTotals, validateAndApplyCoupon } from '../utils/productHelpers';
@@ -302,9 +303,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <ArrowRight className="w-4 h-4 text-blue-500" />
             </button>
 
-            <div className="flex items-center justify-center space-x-1.5 text-[11px] text-slate-500">
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-              <span className="truncate">Factura CFDI 4.0 al confirmar su compra</span>
+            <div className="flex flex-col items-center gap-1 text-[11px] text-slate-500">
+              {paymentConfig?.cashOnDelivery?.enabled !== false && (
+                <div className="inline-flex items-center space-x-1.5 text-emerald-700 font-semibold">
+                  <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Pago contra entrega disponible · Paga al recibir</span>
+                </div>
+              )}
+              <div className="flex items-center justify-center space-x-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                <span className="truncate">Factura CFDI 4.0 al confirmar su compra</span>
+              </div>
             </div>
           </div>
         )}

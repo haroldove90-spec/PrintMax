@@ -3040,7 +3040,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-emerald-400/90">
-                    Cuando está activo, los clientes pueden completar pedidos sin necesidad de pasarela bancaria y darles seguimiento completo desde «Mi Cuenta».
+                    Cuando está activo, los clientes pueden completar pedidos directo en el checkout sin pasarela bancaria (ideal para entregas locales y pruebas del sistema).
                   </p>
                 </div>
               </div>

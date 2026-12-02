@@ -282,11 +282,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   // Fall back safely if admin disables the currently selected payment method
   useEffect(() => {
     setPaymentMethod((prev) => {
-      if (prev === 'mercadopago' && paymentConfig?.mercadoPago?.enabled === false) return 'tarjeta';
-      if (prev === 'spei' && paymentConfig?.bankTransfer?.enabled === false) return 'tarjeta';
+      if (prev === 'contra_entrega' && paymentConfig?.cashOnDelivery?.enabled === false) {
+        if (paymentConfig?.mercadoPago?.enabled !== false) return 'mercadopago';
+        if (paymentConfig?.bankTransfer?.enabled !== false) return 'spei';
+        return 'tarjeta';
+      }
+      if (prev === 'mercadopago' && paymentConfig?.mercadoPago?.enabled === false) {
+        return paymentConfig?.cashOnDelivery?.enabled !== false ? 'contra_entrega' : 'tarjeta';
+      }
+      if (prev === 'spei' && paymentConfig?.bankTransfer?.enabled === false) {
+        return paymentConfig?.cashOnDelivery?.enabled !== false ? 'contra_entrega' : 'tarjeta';
+      }
       return prev;
     });
-  }, [paymentConfig?.mercadoPago?.enabled, paymentConfig?.bankTransfer?.enabled]);
+  }, [
+    paymentConfig?.cashOnDelivery?.enabled,
+    paymentConfig?.mercadoPago?.enabled,
+    paymentConfig?.bankTransfer?.enabled
+  ]);
 
   if (!isOpen) return null;
 
@@ -2285,7 +2298,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           'Paga en efectivo, transferencia o terminal bancaria al momento de recibir tu equipo o consumible.'}
                       </p>
                       <p className="text-[11px] text-emerald-800 font-semibold">
-                        Tu pedido se registrará de inmediato con número de folio y podrás dar seguimiento en tiempo real desde «Mi Cuenta».
+                        {onViewMyOrders
+                          ? 'Tu pedido se registrará de inmediato con número de folio y podrás dar seguimiento en tiempo real desde «Mi Cuenta».'
+                          : 'Tu pedido se registrará de inmediato con número de folio oficial y podrás confirmar o dar seguimiento directo por WhatsApp.'}
                       </p>
                     </div>
                   ) : (
@@ -2313,18 +2328,32 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="lg:col-span-5 space-y-4">
                   {renderOrderSummaryCard()}
 
-                  <div className="p-4 rounded-2xl bg-[#F4FAFE] border border-[#009EE3]/25 text-xs text-slate-700 flex items-start gap-2.5">
-                    <Lock className="w-4 h-4 text-[#009EE3] shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-extrabold text-[#102540] mb-0.5">
-                        Pago protegido y trazabilidad de pedido
+                  {paymentMethod === 'contra_entrega' ? (
+                    <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-xs text-slate-700 flex items-start gap-2.5">
+                      <Truck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-extrabold text-[#102540] mb-0.5">
+                          Pago contra entrega activo · Sin tarjeta
+                        </div>
+                        <p className="text-slate-600 leading-relaxed">
+                          No necesitas ingresar datos bancarios para finalizar tu pedido. Pagarás únicamente al recibir tu equipo o consumible.
+                        </p>
                       </div>
-                      <p className="text-slate-600 leading-relaxed">
-                        Los pagos con Mercado Pago se procesan directamente en la pasarela oficial
-                        con actualización automática del estatus de tu pedido.
-                      </p>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-[#F4FAFE] border border-[#009EE3]/25 text-xs text-slate-700 flex items-start gap-2.5">
+                      <Lock className="w-4 h-4 text-[#009EE3] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-extrabold text-[#102540] mb-0.5">
+                          Pago protegido y trazabilidad de pedido
+                        </div>
+                        <p className="text-slate-600 leading-relaxed">
+                          Los pagos con Mercado Pago se procesan directamente en la pasarela oficial
+                          con actualización automática del estatus de tu pedido.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -2351,10 +2380,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold transition inline-flex items-center gap-2 shadow-md cursor-pointer ${
                   paymentMethod === 'mercadopago' && mpGatewayStatus.configured
                     ? 'bg-[#009EE3] hover:bg-[#0086C3]'
-                    : 'bg-[#F27C36] hover:bg-[#d96624]'
+                    : paymentMethod === 'contra_entrega'
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-[#F27C36] hover:bg-[#d96624]'
                 }`}
               >
-                <Lock className="w-4 h-4" />
+                {paymentMethod === 'contra_entrega' ? (
+                  <Truck className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
                 <span>
                   {isSubmitting
                     ? paymentMethod === 'mercadopago' && mpGatewayStatus.configured
@@ -2362,7 +2397,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       : 'Registrando pedido...'
                     : paymentMethod === 'mercadopago' && mpGatewayStatus.configured
                       ? 'Pagar con Mercado Pago'
-                      : 'Confirmar pedido'}
+                      : paymentMethod === 'contra_entrega'
+                        ? 'Confirmar pedido contra entrega'
+                        : 'Confirmar pedido'}
                 </span>
                 {!isSubmitting && <ArrowRight className="w-4 h-4" />}
               </button>
@@ -2474,7 +2511,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
                 <div className="text-xs sm:text-sm text-slate-600">
                   {confirmedOrder.paymentMethod === 'contra_entrega'
-                    ? 'Pagarás al momento de recibir tu pedido. Puedes revisar el avance y guía de entrega en «Mi Cuenta».'
+                    ? onViewMyOrders
+                      ? 'Pagarás al momento de recibir tu pedido. Puedes revisar el avance y guía de entrega en «Mi Cuenta».'
+                      : 'Pagarás al momento de recibir tu pedido. Conserva tu folio oficial o envíalo por WhatsApp para coordinar la entrega.'
                     : 'cuando tu pago haya sido confirmado.'}
                 </div>
               </div>
