@@ -30,8 +30,22 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
 
+  const distCandidates = [
+    path.resolve(process.cwd(), 'dist'),
+    path.resolve(currentDir, 'dist'),
+    path.resolve(currentDir, '..', 'dist'),
+    path.resolve(currentDir, '..', '..', 'dist')
+  ];
+  const resolveDistPath = () =>
+    distCandidates.find((candidate) => fs.existsSync(path.join(candidate, 'index.html'))) || null;
+
   app.get('/api/health', (_req, res) => {
-    res.status(200).json({ ok: true, service: 'lumesa-web', env: process.env.NODE_ENV || 'development' });
+    res.status(200).json({
+      ok: true,
+      service: 'lumesa-web',
+      env: process.env.NODE_ENV || 'development',
+      hasDist: Boolean(resolveDistPath())
+    });
   });
 
   // ============================================================================
@@ -154,22 +168,83 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distCandidates = [
-      path.resolve(process.cwd(), 'dist'),
-      path.resolve(currentDir, 'dist'),
-      path.resolve(currentDir, '..', 'dist')
-    ];
-    const distPath =
-      distCandidates.find((candidate) => fs.existsSync(path.join(candidate, 'index.html'))) ||
-      path.resolve(currentDir, '..', 'dist');
+    app.use(async (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      const distPath = resolveDistPath();
+      if (!distPath) {
+        next();
+        return;
+      }
 
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(503).send('Aplicación compilándose. Ejecuta npm run build y recarga en unos segundos.');
+      let decodedPath = '/';
+      try {
+        decodedPath = decodeURIComponent(req.path || '/');
+      } catch {
+        next();
+        return;
+      }
+
+      const relativePath = decodedPath.replace(/^\/+/, '');
+      if (!relativePath) {
+        next();
+        return;
+      }
+
+      const candidateFile = path.resolve(distPath, relativePath);
+      const distPrefix = distPath.endsWith(path.sep) ? distPath : `${distPath}${path.sep}`;
+      if (!candidateFile.startsWith(distPrefix)) {
+        next();
+        return;
+      }
+
+      try {
+        const stat = await fs.promises.stat(candidateFile);
+        if (!stat.isFile()) {
+          next();
+          return;
+        }
+        const ext = path.extname(candidateFile).toLowerCase();
+        if (ext) {
+          res.type(ext);
+        }
+        if (relativePath.startsWith('assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+        if (req.method === 'HEAD') {
+          res.setHeader('Content-Length', String(stat.size));
+          res.status(200).end();
+          return;
+        }
+        const buffer = await fs.promises.readFile(candidateFile);
+        res.status(200).send(buffer);
+      } catch {
+        next();
+      }
+    });
+
+    app.get('*', async (_req, res) => {
+      const distPath = resolveDistPath();
+      if (!distPath) {
+        res
+          .status(500)
+          .type('text/plain; charset=utf-8')
+          .send('Build frontend faltante: ejecuta npm run build para generar dist/index.html.');
+        return;
+      }
+      try {
+        const html = await fs.promises.readFile(path.join(distPath, 'index.html'), 'utf8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.status(200).type('text/html; charset=utf-8').send(html);
+      } catch {
+        res
+          .status(500)
+          .type('text/plain; charset=utf-8')
+          .send('No se pudo leer dist/index.html.');
       }
     });
   }
