@@ -7,7 +7,8 @@ import {
   ShoppingCart,
   ChevronLeft,
   ChevronRight,
-  Printer
+  Printer,
+  AlertCircle
 } from 'lucide-react';
 import { Product } from '../types';
 import {
@@ -294,14 +295,24 @@ export const ProductPurchaseModal: React.FC<ProductPurchaseModalProps> = ({
                     </div>
                   </>
                 ) : (
-                  <>
-                    <div className="text-xl sm:text-2xl font-black text-[#F27C36] tracking-tight">
-                      Consultar precio de venta
+                  <div className="space-y-2.5">
+                    <div>
+                      <div className="text-xl sm:text-2xl font-black text-[#F27C36] tracking-tight">
+                        Sin precio asignado
+                      </div>
+                      <div className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
+                        Equipo disponible bajo cotización personalizada
+                      </div>
                     </div>
-                    <div className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
-                      Disponible para compra directa
+
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-left">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-900 leading-relaxed">
+                        <strong className="font-bold">Este equipo aún no tiene precio público.</strong>{' '}
+                        Por el momento no se puede añadir directo al carrito; solicita tu cotización personalizada con un asesor por WhatsApp.
+                      </div>
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
 
@@ -381,7 +392,7 @@ export const ProductPurchaseModal: React.FC<ProductPurchaseModalProps> = ({
                       !product.inStock
                         ? 'Sin existencia disponible'
                         : !hasValidSalePrice
-                          ? 'Precio sujeto a cotización — solicita cotización por WhatsApp'
+                          ? 'Este equipo no tiene precio asignado — solicita cotización por WhatsApp'
                           : 'Agregar al carrito'
                     }
                     className={`px-5 py-3 rounded-xl text-xs sm:text-sm font-bold transition inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 ${
@@ -395,7 +406,7 @@ export const ProductPurchaseModal: React.FC<ProductPurchaseModalProps> = ({
                       {!product.inStock
                         ? 'Sin existencia'
                         : !hasValidSalePrice
-                          ? 'Precio por cotizar'
+                          ? 'Sin precio · Cotizar'
                           : 'Agregar al carrito'}
                     </span>
                   </button>

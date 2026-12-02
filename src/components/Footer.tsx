@@ -15,13 +15,16 @@ interface FooterProps {
   onSelectSection: (section: AppSection) => void;
   showSoftware?: boolean;
   footerContent?: FooterConfig;
+  logoUrl?: string;
 }
 
 export const Footer: React.FC<FooterProps> = ({ 
   onSelectSection, 
   showSoftware = false,
-  footerContent
+  footerContent,
+  logoUrl
 }) => {
+  const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
   const content: FooterConfig = {
     ...DEFAULT_FOOTER_CONFIG,
     ...(footerContent || {})
@@ -130,11 +133,13 @@ export const Footer: React.FC<FooterProps> = ({
                 <div className="lg:col-span-2 space-y-4">
                   <div className="flex items-center space-x-3">
                     <img
-                      src="/lumesalogo.png"
+                      src={resolvedLogoSrc}
                       alt="LUMESA"
                       className="h-10 sm:h-12 w-auto object-contain select-none"
                       onError={(e) => {
-                        e.currentTarget.src = "https://appdesignproyectos.com/lumesalogo.png";
+                        if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                          e.currentTarget.src = '/lumesalogo.png';
+                        }
                       }}
                     />
                   </div>

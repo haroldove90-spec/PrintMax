@@ -429,6 +429,90 @@ export async function uploadSliderImageToSupabase(
   }
 }
 
+export const SUPABASE_BRAND_ASSETS_BUCKET = 'brand-assets';
+
+const ALLOWED_LOGO_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/svg+xml'
+]);
+
+export async function uploadBrandLogoToSupabase(
+  file: File
+): Promise<{ url?: string; error?: string; bucketUsed?: string }> {
+  try {
+    const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+    const isValidType =
+      ALLOWED_LOGO_MIME_TYPES.has(file.type) ||
+      ['png', 'jpg', 'jpeg', 'webp', 'svg'].includes(ext);
+
+    if (!isValidType) {
+      return {
+        error: 'Formato no compatible. Sube tu logotipo en formato PNG, SVG, JPG o WEBP.'
+      };
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return {
+        error: 'El archivo del logotipo supera el límite de 5 MB. Comprímelo antes de subirlo.'
+      };
+    }
+
+    const safeExt = ext || (file.type === 'image/svg+xml' ? 'svg' : 'png');
+    const contentType =
+      file.type || (safeExt === 'svg' ? 'image/svg+xml' : `image/${safeExt === 'jpg' ? 'jpeg' : safeExt}`);
+    const filePath = `logo/lumesa-logo-${Date.now()}.${safeExt}`;
+
+    // Primary attempt: dedicated brand-assets bucket
+    const primaryUpload = await supabase.storage
+      .from(SUPABASE_BRAND_ASSETS_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType
+      });
+
+    if (!primaryUpload.error) {
+      const { data } = supabase.storage
+        .from(SUPABASE_BRAND_ASSETS_BUCKET)
+        .getPublicUrl(filePath);
+      if (data?.publicUrl) {
+        return { url: data.publicUrl, bucketUsed: SUPABASE_BRAND_ASSETS_BUCKET };
+      }
+    }
+
+    // Automatic fallback to product-images/brand/ if brand-assets bucket hasn't been created yet
+    const fallbackPath = `brand/lumesa-logo-${Date.now()}.${safeExt}`;
+    const fallbackUpload = await supabase.storage
+      .from(SUPABASE_PRODUCT_IMAGES_BUCKET)
+      .upload(fallbackPath, file, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType
+      });
+
+    if (fallbackUpload.error) {
+      return {
+        error: `No se pudo subir el logotipo a Supabase Storage: ${primaryUpload.error?.message || fallbackUpload.error.message}`
+      };
+    }
+
+    const { data: fallbackData } = supabase.storage
+      .from(SUPABASE_PRODUCT_IMAGES_BUCKET)
+      .getPublicUrl(fallbackPath);
+
+    if (!fallbackData?.publicUrl) {
+      return { error: 'Se subió el logotipo pero no se pudo generar la URL pública.' };
+    }
+
+    return { url: fallbackData.publicUrl, bucketUsed: SUPABASE_PRODUCT_IMAGES_BUCKET };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { error: `Error inesperado al subir el logotipo: ${msg}` };
+  }
+}
+
 // ==========================================
 // ORDERS API
 // ==========================================

@@ -608,6 +608,25 @@ CREATE POLICY "Subida y gestion de fichas tecnicas"
   WITH CHECK (bucket_id = 'fichas tecnicas');
 
 -- ==============================================================================
+-- 7. STORAGE BUCKET: brand-assets (Logotipo corporativo editable desde el CMS)
+-- ==============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('brand-assets', 'brand-assets', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+DROP POLICY IF EXISTS "Lectura publica de activos de marca" ON storage.objects;
+CREATE POLICY "Lectura publica de activos de marca"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'brand-assets');
+
+DROP POLICY IF EXISTS "Subida y gestion de activos de marca" ON storage.objects;
+CREATE POLICY "Subida y gestion de activos de marca"
+  ON storage.objects FOR ALL
+  USING (bucket_id = 'brand-assets')
+  WITH CHECK (bucket_id = 'brand-assets');
+
+-- ==============================================================================
 -- DATOS INICIALES: SEED DE CONTENIDO WEB OFICIAL LUMESA (SIN PRODUCTOS DE MUESTRA)
 -- ==============================================================================
 
@@ -678,7 +697,8 @@ VALUES (
       "showSlideImages": true,
       "showCoverageMap": true,
       "showSoftwareHighlights": false,
-      "showSoftwareSection": false
+      "showSoftwareSection": false,
+      "showCustomerPortal": false
     },
     "trustMetrics": [
       {

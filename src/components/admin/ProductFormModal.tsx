@@ -476,9 +476,21 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
                     className="w-full text-sm font-black bg-neutral-900 text-white px-3.5 py-2.5 rounded-xl border border-neutral-800 focus:outline-none focus:border-blue-500 font-mono"
                   />
-                  {(formData.listingType === 'renta') && (
+                  {formData.listingType === 'renta' ? (
                     <span className="text-[10px] text-neutral-500 mt-1 block">
                       Oculto en la tienda mientras esté en modo "Solo Renta".
+                    </span>
+                  ) : (Number(formData.price) || 0) <= 0 ? (
+                    <div className="mt-2 p-2.5 rounded-xl bg-amber-950/70 border border-amber-700/70 text-[11px] text-amber-200 flex items-start gap-2 leading-snug">
+                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Aviso: Sin precio asignado ($0).</strong> En la tienda se mostrará un aviso de que no tiene precio y el botón <strong>«Agregar al carrito»</strong> permanecerá desactivado hasta ingresar un precio mayor a $0.
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-emerald-400 mt-1.5 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Botón «Agregar al carrito» habilitado automáticamente en la tienda.</span>
                     </span>
                   )}
                 </div>

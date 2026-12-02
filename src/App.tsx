@@ -145,7 +145,8 @@ export default function App() {
         const parsed = JSON.parse(saved);
         const visibility: ContentVisibility = {
           ...INITIAL_SITE_CONTENT.visibility,
-          ...(parsed.visibility || {})
+          ...(parsed.visibility || {}),
+          showCustomerPortal: parsed.visibility?.showCustomerPortal ?? false
         };
         const updatedContent: SiteContent = {
           ...INITIAL_SITE_CONTENT,
@@ -295,7 +296,8 @@ export default function App() {
           const mergedVisibility = {
             ...INITIAL_SITE_CONTENT.visibility,
             ...(cloudContent.visibility || {}),
-            showTrustMetrics: cloudContent.showTrustMetrics ?? cloudContent.visibility?.showTrustMetrics ?? false
+            showTrustMetrics: cloudContent.showTrustMetrics ?? cloudContent.visibility?.showTrustMetrics ?? false,
+            showCustomerPortal: cloudContent.visibility?.showCustomerPortal ?? false
           };
           const updatedContent: SiteContent = {
             ...INITIAL_SITE_CONTENT,
@@ -727,9 +729,11 @@ export default function App() {
     setAppliedCouponCode('');
   };
 
+  const isCustomerPortalEnabled = Boolean(siteContent.visibility?.showCustomerPortal);
+
   const handleProceedToCheckout = () => {
     setIsCartOpen(false);
-    if (!currentCustomer || !customerToken) {
+    if (isCustomerPortalEnabled && (!currentCustomer || !customerToken)) {
       setPendingCheckoutAfterAuth(true);
       setCustomerAuthMode('login');
       setIsCustomerAuthOpen(true);
@@ -1037,7 +1041,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#F27C36] selection:text-white">
       {/* LUMESA Splash Screen with clean un-encapsulated logo */}
-      <SplashScreen />
+      <SplashScreen logoUrl={siteContent.brandLogoUrl} />
 
       {/* Header (LUMESA Corporate Navy with clean desktop/mobile layout) - Only visible on public site */}
       {activeSection !== 'admin' && (
@@ -1051,7 +1055,10 @@ export default function App() {
           onSelectRoleAndOpenAdmin={(role) => requestAdminAccess(role)}
           currentUser={currentUser}
           currentCustomer={currentCustomer}
+          showCustomerPortal={isCustomerPortalEnabled}
+          logoUrl={siteContent.brandLogoUrl}
           onOpenCustomerAccount={() => {
+            if (!isCustomerPortalEnabled) return;
             if (currentCustomer) {
               navigateToSection('mi_cuenta');
             } else {
@@ -1235,23 +1242,51 @@ export default function App() {
         {/* 8B. SECCIÓN INDEPENDIENTE: MI CUENTA (PORTAL DE CLIENTES) */}
         {/* ========================================================= */}
         {activeSection === 'mi_cuenta' && (
-          <CustomerAccountSection
-            customer={currentCustomer}
-            token={customerToken}
-            onOpenAuth={(mode) => {
-              setPendingCheckoutAfterAuth(false);
-              setCustomerAuthMode(mode || 'login');
-              setIsCustomerAuthOpen(true);
-            }}
-            onProfileUpdated={(updated) => setCurrentCustomer(updated)}
-            onLogout={() => {
-              setCurrentCustomer(null);
-              setCustomerToken(null);
-              navigateToSection('inicio');
-            }}
-            onNavigate={navigateToSection}
-            whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
-          />
+          isCustomerPortalEnabled ? (
+            <CustomerAccountSection
+              customer={currentCustomer}
+              token={customerToken}
+              onOpenAuth={(mode) => {
+                setPendingCheckoutAfterAuth(false);
+                setCustomerAuthMode(mode || 'login');
+                setIsCustomerAuthOpen(true);
+              }}
+              onProfileUpdated={(updated) => setCurrentCustomer(updated)}
+              onLogout={() => {
+                setCurrentCustomer(null);
+                setCustomerToken(null);
+                navigateToSection('inicio');
+              }}
+              onNavigate={navigateToSection}
+              whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
+            />
+          ) : (
+            <div className="py-24 px-4 text-center max-w-xl mx-auto">
+              <div className="w-16 h-16 rounded-3xl bg-[#182F4F] text-[#F27C36] flex items-center justify-center mx-auto mb-6 border border-[#394B61] shadow-xl">
+                <Store className="w-8 h-8" />
+              </div>
+              <h3 className="text-2xl font-black text-[#182F4F] mb-3">
+                Portal «Mi Cuenta» Temporalmente Desactivado
+              </h3>
+              <p className="text-sm text-slate-600 mb-8 leading-relaxed">
+                Por el momento puedes explorar nuestros equipos y realizar compras o cotizaciones directamente sin necesidad de iniciar sesión.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <button
+                  onClick={() => navigateToSection('tienda')}
+                  className="px-6 py-3 bg-[#F27C36] hover:bg-[#d96726] text-white rounded-xl font-bold text-sm shadow-md transition cursor-pointer"
+                >
+                  Ver Equipos Disponibles
+                </button>
+                <button
+                  onClick={() => navigateToSection('inicio')}
+                  className="px-6 py-3 bg-[#182F4F] hover:bg-[#000000] text-white rounded-xl font-bold text-sm shadow-md transition cursor-pointer"
+                >
+                  Ir al Inicio
+                </button>
+              </div>
+            </div>
+          )
         )}
 
         {/* ========================================================= */}
@@ -1341,6 +1376,7 @@ export default function App() {
           onSelectSection={navigateToSection} 
           showSoftware={siteContent.visibility?.showSoftwareSection ?? false}
           footerContent={siteContent.footer}
+          logoUrl={siteContent.brandLogoUrl}
         />
       )}
 
@@ -1374,20 +1410,24 @@ export default function App() {
             onRemoveItem={handleRemoveItem}
             onClearCart={handleClearCart}
             onOrderCreated={handleOrderCreated}
-            onViewMyOrders={() => {
-              setIsCheckoutOpen(false);
-              navigateToSection('mi_cuenta');
-            }}
+            onViewMyOrders={
+              isCustomerPortalEnabled
+                ? () => {
+                    setIsCheckoutOpen(false);
+                    navigateToSection('mi_cuenta');
+                  }
+                : undefined
+            }
             paymentConfig={siteContent.paymentConfig}
             coupons={siteContent.coupons}
             whatsappPhone={siteContent.whatsappButton?.phone || siteContent.contact.whatsapp}
             appliedCouponCode={appliedCouponCode}
             onApplyCoupon={setAppliedCouponCode}
-            customer={currentCustomer}
+            customer={isCustomerPortalEnabled ? currentCustomer : null}
           />
         )}
 
-        {isCustomerAuthOpen && (
+        {isCustomerPortalEnabled && isCustomerAuthOpen && (
           <CustomerAuthModal
             isOpen={isCustomerAuthOpen}
             onClose={() => {

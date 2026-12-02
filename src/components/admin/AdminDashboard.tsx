@@ -66,6 +66,7 @@ import {
   saveOrderToSupabase, 
   saveContactLeadToSupabase,
   uploadSliderImageToSupabase,
+  uploadBrandLogoToSupabase,
   SUPABASE_PROJECT_ID, 
   SUPABASE_URL, 
   SUPABASE_ANON_KEY 
@@ -178,7 +179,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           { id: 'productos', label: 'Catálogo de Productos', icon: Package },
           { id: 'categorias', label: 'Categorías Tienda', icon: Tag },
           { id: 'pedidos', label: 'Pedidos Recibidos', icon: ShoppingBag },
-          { id: 'clientes', label: 'Clientes Registrados', icon: Users },
+          ...(siteContent.visibility?.showCustomerPortal
+            ? [{ id: 'clientes', label: 'Clientes Registrados', icon: Users }]
+            : []),
           { id: 'pagos', label: 'Mercado Pago & Cobros', icon: CreditCard }
         ]
       : []),
@@ -288,6 +291,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [activeSlideEditor, setActiveSlideEditor] = useState<number>(0);
   const [uploadingSlideImage, setUploadingSlideImage] = useState(false);
   const [slideUploadError, setSlideUploadError] = useState<string | null>(null);
+  const brandLogoInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [uploadingBrandLogo, setUploadingBrandLogo] = useState(false);
+  const [brandLogoNotice, setBrandLogoNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [newBulletInput, setNewBulletInput] = useState('');
   const [activeSoftwareIndex, setActiveSoftwareIndex] = useState<number>(0);
   const [newQueBulletInput, setNewQueBulletInput] = useState('');
@@ -640,6 +646,78 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       await onSaveSiteContent(updated);
     } catch {}
+  };
+
+  const handleBrandLogoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingBrandLogo(true);
+    setBrandLogoNotice(null);
+
+    try {
+      const res = await uploadBrandLogoToSupabase(file);
+      if (!res.url) {
+        setBrandLogoNotice({
+          type: 'error',
+          message: res.error || 'No se pudo subir el logotipo a Supabase Storage.'
+        });
+        return;
+      }
+
+      const updatedContent: SiteContent = {
+        ...editableContent,
+        brandLogoUrl: res.url,
+        _lastUpdated: Date.now()
+      };
+      setEditableContent(updatedContent);
+      const saved = await onSaveSiteContent(updatedContent);
+      if (saved === false) {
+        setBrandLogoNotice({
+          type: 'error',
+          message: 'El logotipo se subió a Supabase Storage, pero no se pudo actualizar site_content. Pulsa «Guardar Cambios de la Web».'
+        });
+      } else {
+        setBrandLogoNotice({
+          type: 'success',
+          message: '¡Logotipo actualizado en Supabase! Ya se muestra en el encabezado, pie de página, pantalla de bienvenida y panel administrativo.'
+        });
+      }
+    } catch {
+      setBrandLogoNotice({
+        type: 'error',
+        message: 'Error inesperado al subir el logotipo. Inténtalo nuevamente.'
+      });
+    } finally {
+      setUploadingBrandLogo(false);
+      if (brandLogoInputRef.current) {
+        brandLogoInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleResetBrandLogo = async () => {
+    setUploadingBrandLogo(true);
+    setBrandLogoNotice(null);
+    try {
+      const updatedContent: SiteContent = {
+        ...editableContent,
+        brandLogoUrl: '',
+        _lastUpdated: Date.now()
+      };
+      setEditableContent(updatedContent);
+      await onSaveSiteContent(updatedContent);
+      setBrandLogoNotice({
+        type: 'success',
+        message: 'Se restauró el logotipo oficial predeterminado de LUMESA en todo el sitio.'
+      });
+    } catch {
+      setBrandLogoNotice({
+        type: 'error',
+        message: 'No se pudo restaurar el logotipo predeterminado.'
+      });
+    } finally {
+      setUploadingBrandLogo(false);
+    }
   };
 
   const handleSaveCMS = async (e?: React.FormEvent) => {
@@ -1071,12 +1149,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {/* Left: Branding & Role badge (Clean, completely un-encapsulated logo) */}
             <div className="flex items-center space-x-4">
               <img
-                src="/lumesalogo.png"
+                src={siteContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
                 alt="LUMESA"
-                className="h-10 sm:h-12 w-auto object-contain cursor-pointer select-none"
+                className="h-10 sm:h-12 w-auto max-w-[170px] object-contain cursor-pointer select-none"
                 onClick={onExitToPublicSite}
                 onError={(e) => {
-                  e.currentTarget.src = "https://appdesignproyectos.com/lumesalogo.png";
+                  if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                    e.currentTarget.src = '/lumesalogo.png';
+                  }
                 }}
               />
               <div className="hidden sm:block border-l border-[#394B61] pl-4">
@@ -1724,9 +1804,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   p.price > 0 ? (
                                     <span>${p.price.toLocaleString('es-MX')} MXN</span>
                                   ) : (
-                                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
-                                      Venta: Por cotizar
-                                    </span>
+                                    <div className="space-y-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenEditProductModal(p)}
+                                        title="Asigna un precio mayor a $0 para habilitar el botón Agregar al carrito en la tienda"
+                                        className="text-[10px] px-2 py-0.5 rounded bg-amber-950 hover:bg-amber-900 text-amber-300 border border-amber-700 inline-flex items-center gap-1 cursor-pointer transition"
+                                      >
+                                        <AlertCircle className="w-3 h-3 shrink-0" />
+                                        <span>Sin precio ($0) · Asignar</span>
+                                      </button>
+                                      <div className="text-[10px] font-normal text-amber-400/80">
+                                        Carrito desactivado sin precio
+                                      </div>
+                                    </div>
                                   )
                                 )}
                                 {(listingType === 'renta' || listingType === 'ambos') && (
@@ -3534,6 +3625,168 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <span className={`font-bold ${currentVisibility.showSoftwareSection ? 'text-emerald-400' : 'text-amber-400'}`}>
                       {currentVisibility.showSoftwareSection ? 'Módulo Activo en Web' : 'Desactivado (Oculto)'}
                     </span>
+                  </div>
+                </div>
+
+                {/* 9. Portal de Clientes (Mi Cuenta) */}
+                <div className={`p-4 rounded-2xl border transition-all ${
+                  currentVisibility.showCustomerPortal 
+                    ? 'bg-[#182F4F]/80 border-emerald-500/60 shadow-lg' 
+                    : 'bg-[#182F4F]/30 border-slate-700/80'
+                }`}>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div className="flex items-center space-x-2">
+                      <div className="p-2 rounded-xl bg-[#000000] border border-[#394B61]">
+                        <Users className="w-4 h-4 text-[#F27C36]" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-white">Portal Clientes («Mi Cuenta»)</h4>
+                        <span className="text-[10px] text-slate-400">Registro, perfil y seguimiento de pedidos</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(currentVisibility.showCustomerPortal)}
+                      onClick={() => handleToggleVisibility('showCustomerPortal')}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                        currentVisibility.showCustomerPortal ? 'bg-[#F27C36]' : 'bg-slate-700'
+                      }`}
+                    >
+                      <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        currentVisibility.showCustomerPortal ? 'translate-x-5' : 'translate-x-0'
+                      }`} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] pt-2 border-t border-white/5">
+                    <span className="text-slate-400">Estado:</span>
+                    <span className={`font-bold ${currentVisibility.showCustomerPortal ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {currentVisibility.showCustomerPortal ? 'Activo en Web y Checkout' : 'Desactivado (Compra Directa)'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Logotipo Corporativo (Subida directa a Supabase Storage — Sin campo de link manual) */}
+            <div className="p-6 rounded-3xl bg-[#182F4F] border border-[#394B61] shadow-xl space-y-5 text-white">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#394B61] pb-4 gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center space-x-2">
+                    <ImageIcon className="w-5 h-5 text-[#F27C36]" />
+                    <span>Logotipo Corporativo (Subida Directa a Supabase)</span>
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1">
+                    Sube directamente el archivo de tu logotipo desde tu computadora. Se almacena automáticamente en Supabase Storage y se actualiza en toda la página web (encabezado, pie de página, pantalla de bienvenida y panel administrativo).
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    ref={brandLogoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleBrandLogoFileSelected}
+                    className="hidden"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={uploadingBrandLogo}
+                    onClick={() => brandLogoInputRef.current?.click()}
+                    className="px-4 py-2.5 rounded-xl bg-[#F27C36] hover:bg-[#d96726] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-2 shadow-md transition cursor-pointer"
+                  >
+                    {uploadingBrandLogo ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Subiendo a Supabase...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4" />
+                        <span>Subir Nuevo Logotipo</span>
+                      </>
+                    )}
+                  </button>
+
+                  {editableContent.brandLogoUrl?.trim() && (
+                    <button
+                      type="button"
+                      disabled={uploadingBrandLogo}
+                      onClick={handleResetBrandLogo}
+                      className="px-3.5 py-2.5 rounded-xl bg-[#0B1B30] hover:bg-[#081322] border border-[#394B61] text-slate-200 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                      title="Volver al logotipo predeterminado de LUMESA"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-[#F27C36]" />
+                      <span>Restaurar Original</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {brandLogoNotice && (
+                <div
+                  className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                    brandLogoNotice.type === 'success'
+                      ? 'bg-emerald-950/70 border-emerald-600 text-emerald-200'
+                      : 'bg-red-950/70 border-red-700 text-red-200'
+                  }`}
+                >
+                  {brandLogoNotice.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  )}
+                  <span>{brandLogoNotice.message}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Preview on dark navy header */}
+                <div className="p-4 rounded-2xl bg-[#102540] border border-[#2C4A70] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      Vista Previa · Encabezado y Pie de Página
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 font-semibold">
+                      {editableContent.brandLogoUrl?.trim() ? 'Personalizado (Supabase)' : 'Predeterminado'}
+                    </span>
+                  </div>
+                  <div className="h-20 rounded-xl bg-[#0B1B30] border border-[#1E3A5F] flex items-center justify-center px-4">
+                    <img
+                      src={editableContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
+                      alt="Vista previa logotipo sobre fondo oscuro"
+                      className="max-h-12 max-w-[220px] w-auto object-contain select-none"
+                      onError={(e) => {
+                        if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                          e.currentTarget.src = '/lumesalogo.png';
+                        }
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Preview on white splash background */}
+                <div className="p-4 rounded-2xl bg-[#102540] border border-[#2C4A70] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      Vista Previa · Pantalla de Bienvenida (Fondo Claro)
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      PNG, SVG, JPG o WEBP (máx. 5 MB)
+                    </span>
+                  </div>
+                  <div className="h-20 rounded-xl bg-white border border-slate-200 flex items-center justify-center px-4">
+                    <img
+                      src={editableContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
+                      alt="Vista previa logotipo sobre fondo claro"
+                      className="max-h-12 max-w-[220px] w-auto object-contain select-none"
+                      onError={(e) => {
+                        if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                          e.currentTarget.src = '/lumesalogo.png';
+                        }
+                      }}
+                    />
                   </div>
                 </div>
               </div>

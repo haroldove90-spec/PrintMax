@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 interface SplashScreenProps {
   onFinish?: () => void;
+  logoUrl?: string;
 }
 
 const SPLASH_SESSION_KEY = 'lumesa_splash_shown_v2';
@@ -47,9 +48,10 @@ function markSplashShownThisSession(): void {
   }
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, logoUrl }) => {
   const [visible, setVisible] = useState<boolean>(() => !hasShownSplashThisSession());
   const [fading, setFading] = useState(false);
+  const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
 
   useEffect(() => {
     if (!visible) {
@@ -85,14 +87,16 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     >
       <div className="flex flex-col items-center px-6 max-w-md w-full text-center">
         <img
-          src="/lumesalogo.png"
+          src={resolvedLogoSrc}
           alt="LUMESA"
           loading="eager"
           decoding="sync"
           fetchPriority="high"
           className="w-auto max-w-[260px] sm:max-w-xs h-16 sm:h-20 object-contain select-none drop-shadow-sm"
           onError={(e) => {
-            e.currentTarget.src = 'https://appdesignproyectos.com/lumesalogo.png';
+            if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+              e.currentTarget.src = '/lumesalogo.png';
+            }
           }}
         />
 

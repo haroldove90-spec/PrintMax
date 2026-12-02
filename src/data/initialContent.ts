@@ -160,7 +160,8 @@ export const DEFAULT_VISIBILITY: ContentVisibility = {
   showSlideImages: true,
   showCoverageMap: true,
   showSoftwareHighlights: false,
-  showSoftwareSection: false
+  showSoftwareSection: false,
+  showCustomerPortal: false
 };
 
 export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
@@ -197,6 +198,7 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
 }
 
 export const INITIAL_SITE_CONTENT: SiteContent = {
+  brandLogoUrl: '',
   slides: normalizeHeroSlides(HERO_SLIDES),
   rentalBenefits: DEFAULT_RENTAL_BENEFITS,
   knowLumesa: DEFAULT_KNOW_LUMESA,

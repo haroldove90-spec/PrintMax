@@ -243,6 +243,7 @@ export interface ContentVisibility {
   showCoverageMap?: boolean;
   showSoftwareHighlights?: boolean;
   showSoftwareSection?: boolean;
+  showCustomerPortal?: boolean;
 }
 
 export interface PillarItem {
@@ -348,6 +349,7 @@ export interface KnowLumesaConfig {
 
 export interface SiteContent {
   _lastUpdated?: number;
+  brandLogoUrl?: string;
   slides: HeroSlide[];
   showTrustMetrics?: boolean;
   visibility?: ContentVisibility;

@@ -4,16 +4,11 @@ import {
   Menu,
   X,
   Search,
-  ChevronDown,
   ShieldCheck,
   Home,
   Building2,
-  Layers,
-  Cpu,
   Store,
   PhoneCall,
-  Globe,
-  KeyRound,
   ArrowRight,
   User
 } from 'lucide-react';
@@ -31,7 +26,9 @@ interface HeaderProps {
   currentUser?: AdminUser | null;
   currentCustomer?: CustomerProfile | null;
   onOpenCustomerAccount?: () => void;
+  showCustomerPortal?: boolean;
   showSoftware?: boolean;
+  logoUrl?: string;
   onSearchCatalog?: (query: string) => void;
 }
 
@@ -41,32 +38,20 @@ export const Header: React.FC<HeaderProps> = ({
   cartItems,
   onOpenCart,
   onOpenAdmin,
-  onSelectRoleAndOpenAdmin,
   currentCustomer,
   onOpenCustomerAccount,
-  showSoftware = false,
+  showCustomerPortal = false,
+  logoUrl,
   onSearchCatalog
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [solutionsOpen, setSolutionsOpen] = useState(false);
-  const [mobileSolutionsOpen, setMobileSolutionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
 
-  const solutionsRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (solutionsRef.current && !solutionsRef.current.contains(event.target as Node)) {
-        setSolutionsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
 
   useEffect(() => {
     if (searchOpen && searchInputRef.current) {
@@ -86,8 +71,6 @@ export const Header: React.FC<HeaderProps> = ({
     setMobileMenuOpen(false);
   };
 
-  const isSolutionsActive = activeSection === 'software';
-
   const isEquiposActive =
     activeSection === 'tienda' ||
     activeSection === 'renta_venta' ||
@@ -95,7 +78,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   const closeMobileMenu = () => {
     setMobileMenuOpen(false);
-    setMobileSolutionsOpen(false);
   };
 
   return (
@@ -130,11 +112,13 @@ export const Header: React.FC<HeaderProps> = ({
               title="LUMESA"
             >
               <img
-                src="/lumesalogo.png"
+                src={resolvedLogoSrc}
                 alt="LUMESA"
                 className="h-9 xl:h-10 w-auto max-w-[165px] object-contain transition duration-200 hover:opacity-90 select-none"
                 onError={(e) => {
-                  e.currentTarget.src = 'https://appdesignproyectos.com/lumesalogo.png';
+                  if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                    e.currentTarget.src = '/lumesalogo.png';
+                  }
                 }}
               />
             </button>
@@ -151,11 +135,13 @@ export const Header: React.FC<HeaderProps> = ({
             title="LUMESA"
           >
             <img
-              src="/lumesalogo.png"
+              src={resolvedLogoSrc}
               alt="LUMESA"
               className="h-7 sm:h-8 w-auto max-w-[130px] object-contain select-none"
               onError={(e) => {
-                e.currentTarget.src = 'https://appdesignproyectos.com/lumesalogo.png';
+                if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
+                  e.currentTarget.src = '/lumesalogo.png';
+                }
               }}
             />
           </button>
@@ -195,69 +181,6 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* Soluciones Dropdown */}
-            <div ref={solutionsRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setSolutionsOpen((prev) => !prev)}
-                className={`relative py-2 text-sm whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                  isSolutionsActive
-                    ? 'text-white font-bold'
-                    : 'text-slate-200 hover:text-white font-medium'
-                }`}
-                aria-expanded={solutionsOpen}
-              >
-                <span>Soluciones</span>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-200 ${
-                    solutionsOpen ? 'rotate-180 text-[#F27C36]' : 'text-slate-300'
-                  }`}
-                />
-                {isSolutionsActive && (
-                  <span className="absolute left-0 right-0 -bottom-0.5 h-[3px] rounded-full bg-[#F27C36]" />
-                )}
-              </button>
-
-              {solutionsOpen && (
-                <div className="absolute left-1/2 -translate-x-1/2 mt-2 w-60 rounded-xl bg-white text-slate-800 shadow-2xl border border-slate-200 py-2 z-50">
-                  {showSoftware && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectSection('software');
-                          setSolutionsOpen(false);
-                        }}
-                        className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-start gap-3 transition cursor-pointer"
-                      >
-                        <Cpu className="w-4 h-4 text-[#F27C36] mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-sm font-bold text-[#102540]">Software Kyocera</div>
-                          <div className="text-xs text-slate-500">Gestión documental y control</div>
-                        </div>
-                      </button>
-                      <div className="my-1 border-t border-slate-100" />
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectSection('contacto');
-                      setSolutionsOpen(false);
-                    }}
-                    className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-start gap-3 transition cursor-pointer"
-                  >
-                    <PhoneCall className="w-4 h-4 text-[#F27C36] mt-0.5 shrink-0" />
-                    <div>
-                      <div className="text-sm font-bold text-[#102540]">Asesoría y Cotización</div>
-                      <div className="text-xs text-slate-500">Planes mensuales a tu medida</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-
             <button
               type="button"
               onClick={() => onSelectSection('nosotros')}
@@ -289,7 +212,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </nav>
 
-          {/* Right: Minimal Icon Actions (Search, Cart, subtle Admin) */}
+          {/* Right: Minimal Icon Actions (Search, Cart, optional Customer Account, discreet Admin) */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
@@ -323,31 +246,33 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            {/* Customer Account Button */}
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenCustomerAccount) {
-                  onOpenCustomerAccount();
-                } else {
-                  onSelectSection('mi_cuenta');
-                }
-              }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                activeSection === 'mi_cuenta'
-                  ? 'bg-[#F47B35] text-white'
-                  : currentCustomer
-                  ? 'bg-[#1B3A63] text-white border border-[#2D5282] hover:border-[#F47B35]'
-                  : 'text-slate-100 hover:bg-white/10'
-              }`}
-              title={currentCustomer ? `Mi Cuenta: ${currentCustomer.fullName}` : 'Mi Cuenta / Iniciar Sesión'}
-              aria-label="Mi Cuenta de Cliente"
-            >
-              <User className="w-4 h-4 text-[#F47B35] shrink-0" />
-              <span className="hidden sm:inline max-w-[110px] truncate">
-                {currentCustomer ? currentCustomer.fullName.split(' ')[0] : 'Mi Cuenta'}
-              </span>
-            </button>
+            {/* Customer Account Button (shown only when Portal de Clientes is enabled in CMS) */}
+            {showCustomerPortal && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenCustomerAccount) {
+                    onOpenCustomerAccount();
+                  } else {
+                    onSelectSection('mi_cuenta');
+                  }
+                }}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  activeSection === 'mi_cuenta'
+                    ? 'bg-[#F47B35] text-white'
+                    : currentCustomer
+                    ? 'bg-[#1B3A63] text-white border border-[#2D5282] hover:border-[#F47B35]'
+                    : 'text-slate-100 hover:bg-white/10'
+                }`}
+                title={currentCustomer ? `Mi Cuenta: ${currentCustomer.fullName}` : 'Mi Cuenta / Iniciar Sesión'}
+                aria-label="Mi Cuenta de Cliente"
+              >
+                <User className="w-4 h-4 text-[#F47B35] shrink-0" />
+                <span className="hidden sm:inline max-w-[110px] truncate">
+                  {currentCustomer ? currentCustomer.fullName.split(' ')[0] : 'Mi Cuenta'}
+                </span>
+              </button>
+            )}
 
             {/* Discreet Admin access on desktop */}
             <button
@@ -443,80 +368,6 @@ export const Header: React.FC<HeaderProps> = ({
               <span className={isEquiposActive ? 'text-[#F27C36] font-bold' : ''}>Equipos</span>
             </button>
 
-            {/* Soluciones (Expandable Submenu matching Desktop) */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setMobileSolutionsOpen((prev) => !prev)}
-                aria-expanded={mobileSolutionsOpen}
-                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 transition cursor-pointer ${
-                  isSolutionsActive || mobileSolutionsOpen
-                    ? 'bg-[#1B375B] text-white'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Layers
-                    className={`w-4 h-4 ${
-                      isSolutionsActive || mobileSolutionsOpen ? 'text-[#F27C36]' : 'text-slate-400'
-                    }`}
-                  />
-                  <span className={isSolutionsActive ? 'text-[#F27C36] font-bold' : ''}>
-                    Soluciones
-                  </span>
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-200 ${
-                    mobileSolutionsOpen ? 'rotate-180 text-[#F27C36]' : 'text-slate-400'
-                  }`}
-                />
-              </button>
-
-              {mobileSolutionsOpen && (
-                <div className="mt-1 ml-4 pl-3 border-l border-[#294A75] space-y-1">
-                  {showSoftware && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectSection('software');
-                        closeMobileMenu();
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-start gap-2.5 transition cursor-pointer ${
-                        activeSection === 'software'
-                          ? 'bg-[#1B375B] text-[#F27C36]'
-                          : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      <Cpu className="w-4 h-4 text-[#F27C36] mt-0.5 shrink-0" />
-                      <div>
-                        <div className="font-bold">Software Kyocera</div>
-                        <div className="text-[11px] text-slate-400 font-normal">
-                          Gestión documental y control
-                        </div>
-                      </div>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectSection('contacto');
-                      closeMobileMenu();
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white flex items-start gap-2.5 transition cursor-pointer"
-                  >
-                    <PhoneCall className="w-4 h-4 text-[#F27C36] mt-0.5 shrink-0" />
-                    <div>
-                      <div className="font-bold">Asesoría y Cotización</div>
-                      <div className="text-[11px] text-slate-400 font-normal">
-                        Planes mensuales a tu medida
-                      </div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-
             {/* Nosotros */}
             <button
               type="button"
@@ -551,35 +402,37 @@ export const Header: React.FC<HeaderProps> = ({
               <span className={activeSection === 'contacto' ? 'text-[#F27C36] font-bold' : ''}>Contacto</span>
             </button>
 
-            {/* Mi Cuenta (Cliente) */}
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenCustomerAccount) {
-                  onOpenCustomerAccount();
-                } else {
-                  onSelectSection('mi_cuenta');
-                }
-                closeMobileMenu();
-              }}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition cursor-pointer ${
-                activeSection === 'mi_cuenta'
-                  ? 'bg-[#1B375B] text-white'
-                  : 'text-slate-200 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              <User className={`w-4 h-4 ${activeSection === 'mi_cuenta' ? 'text-[#F27C36]' : 'text-[#F47B35]'}`} />
-              <span className={activeSection === 'mi_cuenta' ? 'text-[#F27C36] font-bold' : ''}>
-                {currentCustomer ? `Mi Cuenta (${currentCustomer.fullName.split(' ')[0]})` : 'Mi Cuenta / Mis Pedidos'}
-              </span>
-            </button>
+            {/* Mi Cuenta (Cliente) — shown only when Portal de Clientes is enabled */}
+            {showCustomerPortal && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenCustomerAccount) {
+                    onOpenCustomerAccount();
+                  } else {
+                    onSelectSection('mi_cuenta');
+                  }
+                  closeMobileMenu();
+                }}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-3 transition cursor-pointer ${
+                  activeSection === 'mi_cuenta'
+                    ? 'bg-[#1B375B] text-white'
+                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <User className={`w-4 h-4 ${activeSection === 'mi_cuenta' ? 'text-[#F27C36]' : 'text-[#F47B35]'}`} />
+                <span className={activeSection === 'mi_cuenta' ? 'text-[#F27C36] font-bold' : ''}>
+                  {currentCustomer ? `Mi Cuenta (${currentCustomer.fullName.split(' ')[0]})` : 'Mi Cuenta / Mis Pedidos'}
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="pt-2">
             <PWAInstallButton variant="header" />
           </div>
 
-          {/* Admin Access in Mobile Drawer */}
+          {/* Unified Admin Access in Mobile Drawer */}
           <div className="pt-3 border-t border-[#1E3A5F] space-y-2">
             <div className="text-xs font-semibold text-slate-400 px-1">
               Administración
@@ -588,56 +441,14 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (onSelectRoleAndOpenAdmin) {
-                  onSelectRoleAndOpenAdmin('admin_web');
-                } else {
-                  onOpenAdmin();
-                }
+                onOpenAdmin();
                 setMobileMenuOpen(false);
               }}
-              className="w-full py-2.5 px-3 bg-[#173254] hover:bg-[#1E3E66] text-white rounded-xl text-xs font-bold text-left flex items-center justify-between transition cursor-pointer"
+              className="w-full py-2.5 px-3.5 bg-[#173254] hover:bg-[#1E3E66] text-white rounded-xl text-xs font-bold text-left flex items-center justify-between transition cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#F27C36]" />
-                <span>Admin Página Web (CMS)</span>
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (onSelectRoleAndOpenAdmin) {
-                  onSelectRoleAndOpenAdmin('admin_tienda');
-                } else {
-                  onOpenAdmin();
-                }
-                setMobileMenuOpen(false);
-              }}
-              className="w-full py-2.5 px-3 bg-[#173254] hover:bg-[#1E3E66] text-white rounded-xl text-xs font-bold text-left flex items-center justify-between transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <Store className="w-4 h-4 text-emerald-400" />
-                <span>Admin Tienda en Línea</span>
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (onSelectRoleAndOpenAdmin) {
-                  onSelectRoleAndOpenAdmin('super_admin');
-                } else {
-                  onOpenAdmin();
-                }
-                setMobileMenuOpen(false);
-              }}
-              className="w-full py-2.5 px-3 bg-[#0B1B30] hover:bg-[#173254] text-white rounded-xl text-xs font-bold text-left flex items-center justify-between transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#F27C36]" />
-                <span>Super Administrador</span>
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4 text-[#F27C36]" />
+                <span>Acceso Administrativo LUMESA</span>
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
             </button>
