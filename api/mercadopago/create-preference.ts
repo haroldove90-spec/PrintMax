@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { createMercadoPagoPreference, resolveSafeBaseUrl } from '../../server/mercadopagoService';
+import { createMercadoPagoPreference, resolveSafeBaseUrl } from '../../server/mercadopagoService.js';
 
 export default async function handler(
   req: IncomingMessage & { body?: any },

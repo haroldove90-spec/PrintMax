@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   verifyAndSyncMercadoPagoPayment,
   verifyMercadoPagoWebhookSignature
-} from '../../server/mercadopagoService';
+} from '../../server/mercadopagoService.js';
 
 export default async function handler(
   req: IncomingMessage & { body?: any; query?: Record<string, any> },

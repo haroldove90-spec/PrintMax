@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { verifyAndSyncMercadoPagoPayment } from '../../server/mercadopagoService';
+import { verifyAndSyncMercadoPagoPayment } from '../../server/mercadopagoService.js';
 
 export default async function handler(
   req: IncomingMessage & { query?: Record<string, any> },
