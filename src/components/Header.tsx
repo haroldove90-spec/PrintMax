@@ -12,7 +12,7 @@ import {
   ArrowRight,
   User
 } from 'lucide-react';
-import { AppSection, CartItem, AdminUser, AdminRole, CustomerProfile } from '../types';
+import { AppSection, CartItem, AdminUser, AdminRole, CustomerProfile, BrandLogoSize } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
@@ -29,8 +29,33 @@ interface HeaderProps {
   showCustomerPortal?: boolean;
   showSoftware?: boolean;
   logoUrl?: string;
+  logoSize?: BrandLogoSize;
   onSearchCatalog?: (query: string) => void;
 }
+
+const HEADER_BAR_HEIGHT_MAP: Record<BrandLogoSize, string> = {
+  sm: 'h-16 lg:h-[68px]',
+  md: 'h-16 lg:h-[72px]',
+  lg: 'h-[72px] lg:h-[80px]',
+  xl: 'h-[76px] lg:h-[88px]',
+  '2xl': 'h-[82px] lg:h-[96px]'
+};
+
+const DESKTOP_LOGO_SIZE_MAP: Record<BrandLogoSize, string> = {
+  sm: 'h-9 xl:h-10 max-w-[165px]',
+  md: 'h-11 xl:h-12 max-w-[205px]',
+  lg: 'h-12 xl:h-14 max-w-[245px]',
+  xl: 'h-14 xl:h-16 max-w-[285px]',
+  '2xl': 'h-16 xl:h-[74px] max-w-[330px]'
+};
+
+const MOBILE_LOGO_SIZE_MAP: Record<BrandLogoSize, string> = {
+  sm: 'h-7 sm:h-8 max-w-[130px]',
+  md: 'h-9 sm:h-10 max-w-[155px]',
+  lg: 'h-10 sm:h-11 max-w-[175px]',
+  xl: 'h-11 sm:h-12 max-w-[195px]',
+  '2xl': 'h-12 sm:h-14 max-w-[215px]'
+};
 
 export const Header: React.FC<HeaderProps> = ({
   activeSection,
@@ -42,6 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCustomerAccount,
   showCustomerPortal = false,
   logoUrl,
+  logoSize = 'md',
   onSearchCatalog
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -52,6 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const totalCartCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
   const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
+  const resolvedLogoSize: BrandLogoSize = HEADER_BAR_HEIGHT_MAP[logoSize] ? logoSize : 'md';
 
   useEffect(() => {
     if (searchOpen && searchInputRef.current) {
@@ -83,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-50 bg-[#102540] text-white border-b border-[#1E3A5F] shadow-md font-['Plus_Jakarta_Sans',sans-serif]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative flex items-center justify-between h-16 lg:h-[68px] gap-4">
+        <div className={`relative flex items-center justify-between ${HEADER_BAR_HEIGHT_MAP[resolvedLogoSize]} gap-4 transition-all duration-200`}>
           {/* Left: Mobile Hamburger + Desktop Brand Logo */}
           <div className="flex items-center shrink-0">
             <button
@@ -114,7 +141,7 @@ export const Header: React.FC<HeaderProps> = ({
               <img
                 src={resolvedLogoSrc}
                 alt="LUMESA"
-                className="h-9 xl:h-10 w-auto max-w-[165px] object-contain transition duration-200 hover:opacity-90 select-none"
+                className={`${DESKTOP_LOGO_SIZE_MAP[resolvedLogoSize]} w-auto object-contain transition-all duration-200 hover:opacity-90 select-none`}
                 onError={(e) => {
                   if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
                     e.currentTarget.src = '/lumesalogo.png';
@@ -137,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
             <img
               src={resolvedLogoSrc}
               alt="LUMESA"
-              className="h-7 sm:h-8 w-auto max-w-[130px] object-contain select-none"
+              className={`${MOBILE_LOGO_SIZE_MAP[resolvedLogoSize]} w-auto object-contain transition-all duration-200 select-none`}
               onError={(e) => {
                 if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
                   e.currentTarget.src = '/lumesalogo.png';

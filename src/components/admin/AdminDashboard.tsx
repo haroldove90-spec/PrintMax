@@ -6,6 +6,7 @@ import {
   ShoppingBag, 
   Settings, 
   Plus, 
+  Minus,
   Edit3, 
   Trash2, 
   Copy, 
@@ -93,6 +94,7 @@ import {
   AppSection,
   CoverageConfig,
   ProductListingType,
+  BrandLogoSize,
   ContactLead,
   ContactLeadStatus,
   AdminCustomerSummary
@@ -695,6 +697,96 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const BRAND_LOGO_SIZE_OPTIONS: {
+    value: BrandLogoSize;
+    label: string;
+    scaleLabel: string;
+    previewClass: string;
+    adminHeaderClass: string;
+  }[] = [
+    {
+      value: 'sm',
+      label: 'Compacto',
+      scaleLabel: '90%',
+      previewClass: 'h-9 max-w-[165px]',
+      adminHeaderClass: 'h-9 sm:h-10 max-w-[160px]'
+    },
+    {
+      value: 'md',
+      label: 'Normal',
+      scaleLabel: '100%',
+      previewClass: 'h-11 max-w-[205px]',
+      adminHeaderClass: 'h-10 sm:h-12 max-w-[185px]'
+    },
+    {
+      value: 'lg',
+      label: 'Grande',
+      scaleLabel: '120%',
+      previewClass: 'h-14 max-w-[245px]',
+      adminHeaderClass: 'h-11 sm:h-13 max-w-[215px]'
+    },
+    {
+      value: 'xl',
+      label: 'Muy Grande',
+      scaleLabel: '140%',
+      previewClass: 'h-16 max-w-[285px]',
+      adminHeaderClass: 'h-12 sm:h-14 max-w-[245px]'
+    },
+    {
+      value: '2xl',
+      label: 'Extra Grande',
+      scaleLabel: '160%',
+      previewClass: 'h-[74px] max-w-[330px]',
+      adminHeaderClass: 'h-13 sm:h-15 max-w-[270px]'
+    }
+  ];
+
+  const currentEditableLogoSize: BrandLogoSize =
+    BRAND_LOGO_SIZE_OPTIONS.some((opt) => opt.value === editableContent.brandLogoSize)
+      ? (editableContent.brandLogoSize as BrandLogoSize)
+      : 'md';
+
+  const currentLiveLogoSize: BrandLogoSize =
+    BRAND_LOGO_SIZE_OPTIONS.some((opt) => opt.value === siteContent.brandLogoSize)
+      ? (siteContent.brandLogoSize as BrandLogoSize)
+      : 'md';
+
+  const activePreviewSizeOption =
+    BRAND_LOGO_SIZE_OPTIONS.find((opt) => opt.value === currentEditableLogoSize) || BRAND_LOGO_SIZE_OPTIONS[1];
+  const activeAdminHeaderSizeOption =
+    BRAND_LOGO_SIZE_OPTIONS.find((opt) => opt.value === currentLiveLogoSize) || BRAND_LOGO_SIZE_OPTIONS[1];
+
+  const handleBrandLogoSizeChange = async (nextSize: BrandLogoSize) => {
+    setBrandLogoNotice(null);
+    const updatedContent: SiteContent = {
+      ...editableContent,
+      brandLogoSize: nextSize,
+      _lastUpdated: Date.now()
+    };
+    setEditableContent(updatedContent);
+    const saved = await onSaveSiteContent(updatedContent);
+    const selectedOpt = BRAND_LOGO_SIZE_OPTIONS.find((o) => o.value === nextSize);
+    if (saved === false) {
+      setBrandLogoNotice({
+        type: 'error',
+        message: 'Se actualizó localmente, pero no se pudo guardar el tamaño en Supabase. Pulsa «Guardar Cambios de la Web».'
+      });
+    } else {
+      setBrandLogoNotice({
+        type: 'success',
+        message: `Tamaño del logotipo actualizado a «${selectedOpt?.label || nextSize} (${selectedOpt?.scaleLabel || ''})» y sincronizado en Supabase.`
+      });
+    }
+  };
+
+  const handleStepBrandLogoSize = (delta: -1 | 1) => {
+    const idx = BRAND_LOGO_SIZE_OPTIONS.findIndex((opt) => opt.value === currentEditableLogoSize);
+    const nextIdx = Math.max(0, Math.min(BRAND_LOGO_SIZE_OPTIONS.length - 1, idx + delta));
+    if (nextIdx !== idx) {
+      void handleBrandLogoSizeChange(BRAND_LOGO_SIZE_OPTIONS[nextIdx].value);
+    }
+  };
+
   const handleResetBrandLogo = async () => {
     setUploadingBrandLogo(true);
     setBrandLogoNotice(null);
@@ -702,13 +794,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const updatedContent: SiteContent = {
         ...editableContent,
         brandLogoUrl: '',
+        brandLogoSize: 'md',
         _lastUpdated: Date.now()
       };
       setEditableContent(updatedContent);
       await onSaveSiteContent(updatedContent);
       setBrandLogoNotice({
         type: 'success',
-        message: 'Se restauró el logotipo oficial predeterminado de LUMESA en todo el sitio.'
+        message: 'Se restauró el logotipo oficial predeterminado de LUMESA y su tamaño normal en todo el sitio.'
       });
     } catch {
       setBrandLogoNotice({
@@ -1151,7 +1244,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <img
                 src={siteContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
                 alt="LUMESA"
-                className="h-10 sm:h-12 w-auto max-w-[170px] object-contain cursor-pointer select-none"
+                className={`${activeAdminHeaderSizeOption.adminHeaderClass} w-auto object-contain cursor-pointer select-none transition-all duration-200`}
                 onClick={onExitToPublicSite}
                 onError={(e) => {
                   if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
@@ -3741,6 +3834,69 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
+              {/* Control de Tamaño del Logotipo (5 niveles responsivos con guardado instantáneo en Supabase) */}
+              <div className="p-4 rounded-2xl bg-[#102540] border border-[#2C4A70] space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-white flex items-center gap-2">
+                      <span>Tamaño del Logotipo en el Sitio Web</span>
+                      <span className="px-2 py-0.5 rounded bg-[#F27C36]/20 border border-[#F27C36]/50 text-[#F27C36] text-[10px] font-extrabold uppercase tracking-wider">
+                        {activePreviewSizeOption.label} · {activePreviewSizeOption.scaleLabel}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      Aumenta o reduce el tamaño del logotipo en el encabezado (escritorio y celular), pie de página y pantalla de bienvenida. Se guarda automáticamente en Supabase.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={currentEditableLogoSize === 'sm'}
+                      onClick={() => handleStepBrandLogoSize(-1)}
+                      className="p-2 rounded-lg bg-[#0B1B30] hover:bg-[#081322] border border-[#394B61] text-slate-200 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      title="Reducir tamaño del logotipo"
+                      aria-label="Reducir tamaño del logotipo"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={currentEditableLogoSize === '2xl'}
+                      onClick={() => handleStepBrandLogoSize(1)}
+                      className="p-2 rounded-lg bg-[#F27C36] hover:bg-[#d96726] text-white disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                      title="Aumentar tamaño del logotipo"
+                      aria-label="Aumentar tamaño del logotipo"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {BRAND_LOGO_SIZE_OPTIONS.map((opt) => {
+                    const isSelected = currentEditableLogoSize === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => void handleBrandLogoSizeChange(opt.value)}
+                        className={`px-3 py-2 rounded-xl border text-center transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#F27C36] border-[#F27C36] text-white shadow-md'
+                            : 'bg-[#0B1B30] border-[#2C4A70] text-slate-300 hover:text-white hover:border-[#F27C36]/60'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold leading-tight">{opt.label}</div>
+                        <div className={`text-[10px] mt-0.5 font-mono ${isSelected ? 'text-white/90' : 'text-slate-400'}`}>
+                          {opt.scaleLabel}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Preview on dark navy header */}
                 <div className="p-4 rounded-2xl bg-[#102540] border border-[#2C4A70] space-y-2.5">
@@ -3752,11 +3908,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {editableContent.brandLogoUrl?.trim() ? 'Personalizado (Supabase)' : 'Predeterminado'}
                     </span>
                   </div>
-                  <div className="h-20 rounded-xl bg-[#0B1B30] border border-[#1E3A5F] flex items-center justify-center px-4">
+                  <div className="h-28 rounded-xl bg-[#0B1B30] border border-[#1E3A5F] flex items-center justify-center px-4 overflow-hidden">
                     <img
                       src={editableContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
                       alt="Vista previa logotipo sobre fondo oscuro"
-                      className="max-h-12 max-w-[220px] w-auto object-contain select-none"
+                      className={`${activePreviewSizeOption.previewClass} w-auto object-contain transition-all duration-200 select-none`}
                       onError={(e) => {
                         if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
                           e.currentTarget.src = '/lumesalogo.png';
@@ -3776,11 +3932,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       PNG, SVG, JPG o WEBP (máx. 5 MB)
                     </span>
                   </div>
-                  <div className="h-20 rounded-xl bg-white border border-slate-200 flex items-center justify-center px-4">
+                  <div className="h-28 rounded-xl bg-white border border-slate-200 flex items-center justify-center px-4 overflow-hidden">
                     <img
                       src={editableContent.brandLogoUrl?.trim() || '/lumesalogo.png'}
                       alt="Vista previa logotipo sobre fondo claro"
-                      className="max-h-12 max-w-[220px] w-auto object-contain select-none"
+                      className={`${activePreviewSizeOption.previewClass} w-auto object-contain transition-all duration-200 select-none`}
                       onError={(e) => {
                         if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
                           e.currentTarget.src = '/lumesalogo.png';

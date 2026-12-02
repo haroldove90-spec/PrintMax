@@ -199,6 +199,7 @@ export function normalizeHeroSlides(slides?: any[]): HeroSlide[] {
 
 export const INITIAL_SITE_CONTENT: SiteContent = {
   brandLogoUrl: '',
+  brandLogoSize: 'md',
   slides: normalizeHeroSlides(HERO_SLIDES),
   rentalBenefits: DEFAULT_RENTAL_BENEFITS,
   knowLumesa: DEFAULT_KNOW_LUMESA,

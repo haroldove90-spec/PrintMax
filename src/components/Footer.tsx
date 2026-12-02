@@ -7,7 +7,7 @@ import {
   Clock, 
   ArrowUp
 } from 'lucide-react';
-import { AppSection, FooterConfig } from '../types';
+import { AppSection, FooterConfig, BrandLogoSize } from '../types';
 import { DEFAULT_FOOTER_CONFIG } from '../data/initialContent';
 import { formatWhatsAppPhone } from '../utils/productHelpers';
 
@@ -16,15 +16,26 @@ interface FooterProps {
   showSoftware?: boolean;
   footerContent?: FooterConfig;
   logoUrl?: string;
+  logoSize?: BrandLogoSize;
 }
+
+const FOOTER_LOGO_SIZE_MAP: Record<BrandLogoSize, string> = {
+  sm: 'h-10 sm:h-12 max-w-[200px]',
+  md: 'h-12 sm:h-14 max-w-[240px]',
+  lg: 'h-14 sm:h-16 max-w-[285px]',
+  xl: 'h-16 sm:h-20 max-w-[330px]',
+  '2xl': 'h-20 sm:h-24 max-w-[380px]'
+};
 
 export const Footer: React.FC<FooterProps> = ({ 
   onSelectSection, 
   showSoftware = false,
   footerContent,
-  logoUrl
+  logoUrl,
+  logoSize = 'md'
 }) => {
   const resolvedLogoSrc = logoUrl?.trim() || '/lumesalogo.png';
+  const resolvedLogoSize: BrandLogoSize = FOOTER_LOGO_SIZE_MAP[logoSize] ? logoSize : 'md';
   const content: FooterConfig = {
     ...DEFAULT_FOOTER_CONFIG,
     ...(footerContent || {})
@@ -135,7 +146,7 @@ export const Footer: React.FC<FooterProps> = ({
                     <img
                       src={resolvedLogoSrc}
                       alt="LUMESA"
-                      className="h-10 sm:h-12 w-auto object-contain select-none"
+                      className={`${FOOTER_LOGO_SIZE_MAP[resolvedLogoSize]} w-auto object-contain transition-all duration-200 select-none`}
                       onError={(e) => {
                         if (!e.currentTarget.src.endsWith('/lumesalogo.png')) {
                           e.currentTarget.src = '/lumesalogo.png';

@@ -1041,7 +1041,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col font-['Plus_Jakarta_Sans',sans-serif] selection:bg-[#F27C36] selection:text-white">
       {/* LUMESA Splash Screen with clean un-encapsulated logo */}
-      <SplashScreen logoUrl={siteContent.brandLogoUrl} />
+      <SplashScreen logoUrl={siteContent.brandLogoUrl} logoSize={siteContent.brandLogoSize} />
 
       {/* Header (LUMESA Corporate Navy with clean desktop/mobile layout) - Only visible on public site */}
       {activeSection !== 'admin' && (
@@ -1057,6 +1057,7 @@ export default function App() {
           currentCustomer={currentCustomer}
           showCustomerPortal={isCustomerPortalEnabled}
           logoUrl={siteContent.brandLogoUrl}
+          logoSize={siteContent.brandLogoSize}
           onOpenCustomerAccount={() => {
             if (!isCustomerPortalEnabled) return;
             if (currentCustomer) {
@@ -1377,6 +1378,7 @@ export default function App() {
           showSoftware={siteContent.visibility?.showSoftwareSection ?? false}
           footerContent={siteContent.footer}
           logoUrl={siteContent.brandLogoUrl}
+          logoSize={siteContent.brandLogoSize}
         />
       )}
 
